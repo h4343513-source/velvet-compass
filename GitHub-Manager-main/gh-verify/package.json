@@ -1,0 +1,16 @@
+{
+  "name": "gh-verify",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node run-tests.mjs",
+    "test:verify": "node run-verify.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

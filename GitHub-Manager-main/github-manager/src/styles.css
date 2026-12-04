@@ -1,0 +1,1152 @@
+/* GitHub-Manager — Azr liquid-glass style (approved preview, NOT Invoke).
+   Nothing at the top is pinned: the document scrolls as one page.
+   Only the Dynamic Island and the bottom Dock are fixed shell chrome. */
+
+:root {
+  --amber: #0a84ff;
+  --amber-strong: #0066d6;
+  --amber-soft: #dceeff;
+  --amber-ink: #0057b8;
+  --radius: 26px;
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --nav-bg: rgba(255, 255, 255, 0.48);
+  --sheet-bg: rgba(250, 250, 252, 0.82);
+  /* Azr Liquid Glass wallpaper (verbatim from the approved preview):
+     pink/blue/mint radial blobs over a 160deg linear gradient. */
+  --wall: radial-gradient(720px 480px at 12% -6%, rgba(255, 190, 220, 0.85), rgba(255, 190, 220, 0) 62%), radial-gradient(820px 520px at 88% -10%, rgba(140, 190, 255, 0.9), rgba(140, 190, 255, 0) 62%), radial-gradient(760px 560px at 55% 112%, rgba(160, 240, 205, 0.8), rgba(160, 240, 205, 0) 62%), linear-gradient(160deg, #eef2fb 0%, #dfe8f8 52%, #e9f4ee 100%);
+  --ink: #14161f;
+  --muted: #5b6172;
+  --shadow: 0 18px 44px rgba(23, 32, 68, 0.20), 0 2px 8px rgba(23, 32, 68, 0.08);
+  --shadow-sm: 0 8px 22px rgba(23, 32, 68, 0.10);
+  --line: rgba(31, 38, 64, .16); --line-soft: rgba(31, 38, 64, .09);
+}
+html[data-theme="dark"] {
+  --glass: rgba(38, 40, 50, 0.55);
+  --glass-strong: rgba(48, 50, 64, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.20);
+  --nav-bg: rgba(26, 27, 34, 0.52);
+  --sheet-bg: rgba(32, 33, 42, 0.86);
+  /* Azr Liquid Glass wallpaper, dark (verbatim from the approved preview). */
+  --wall: radial-gradient(720px 480px at 10% -8%, rgba(64, 90, 180, 0.55), rgba(64, 90, 180, 0) 62%), radial-gradient(820px 520px at 90% -10%, rgba(20, 120, 140, 0.5), rgba(20, 120, 140, 0) 62%), radial-gradient(760px 560px at 55% 115%, rgba(30, 80, 70, 0.5), rgba(30, 80, 70, 0) 62%), linear-gradient(160deg, #0d1020 0%, #0a0d18 55%, #0a1210 100%);
+  --ink: #f2f4f8;
+  --muted: #a7adc0;
+  --shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .35);
+  --shadow-sm: 0 8px 22px rgba(0, 0, 0, .32);
+  --line: rgba(255, 255, 255, .16); --line-soft: rgba(255, 255, 255, .09);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+html, body { overflow-x: clip; }
+body {
+  font-family: Inter, "IBM Plex Sans Arabic", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--wall);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--amber-ink); }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.center { text-align: center; }
+.spacer { flex: 1; }
+.mono-area, code, .repo-name { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+.device { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 0 12px; }
+@media (min-width: 1024px) { .device { max-width: 1120px; } .device .app-content { max-width: 1060px; margin: 0 auto; } }
+
+/* Dynamic Island — scrolls with the document (position: absolute), so the
+   island, header and content move together as one page; it never hides
+   on scroll and never floats over the toolbar. */
+.island {
+  position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 60; display: flex; align-items: center; gap: 8px;
+  background: #111; color: #fff; border-radius: 999px; padding: 8px 16px;
+  font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden;
+}
+.island-dot { width: 9px; height: 9px; border-radius: 50%; background: #30d158; flex: none; }
+.island { transition: transform 0.25s ease, opacity 0.25s ease; }
+.island-date { opacity: 0.75; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+
+/* Launcher */
+.launcher { padding: calc(92px + env(safe-area-inset-top, 0px)) 8px 40px; }
+.big-clock { font-size: 64px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+.big-date { font-size: 16px; color: var(--muted); margin-top: 6px; }
+.app-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+  margin-top: 34px; max-width: 440px;
+}
+.launcher-tile { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.tile-icon {
+  width: 62px; height: 62px; border-radius: 27%; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; box-shadow: var(--shadow);
+}
+.tile-github { background: linear-gradient(160deg, #333, #000); color: #fff; }
+.tile-clock { background: #fff; color: #111; }
+.tile-calendar { background: linear-gradient(160deg, #ff7a9e, #ff3d71); color: #fff; }
+.tile-settings { background: linear-gradient(160deg, #d7dbe2, #9aa1af); color: #222; }
+.tile-label { font-size: 12px; font-weight: 600; }
+.launcher-hint { text-align: center; color: var(--muted); font-size: 13px; margin-top: 30px; }
+
+/* Login */
+.login-screen { padding: calc(96px + env(safe-area-inset-top, 0px)) 6px 60px; }
+.login-top { display: flex; align-items: center; gap: 8px; }
+.app-tag { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; }
+.icon-btn {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--glass-border);
+  background: var(--glass); backdrop-filter: blur(22px) saturate(180%);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px; flex: none;
+}
+.lang-pill { width: auto; padding: 0 13px; font-weight: 700; font-size: 14px; }
+.login-hero { text-align: center; margin: 26px 0 20px; }
+.hero-icon {
+  width: 92px; height: 92px; margin: 0 auto 14px; border-radius: 28%;
+  background: linear-gradient(160deg, #333, #000); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 52px; box-shadow: var(--shadow);
+}
+.login-hero h1 { font-size: 34px; font-weight: 800; margin: 0 0 8px; letter-spacing: -1px; }
+.login-hero p { color: var(--muted); margin: 0 auto; max-width: 420px; line-height: 1.55; }
+
+/* Feature cards — four equal cards, one row, centred small icons, one-line labels */
+.feat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+.feat-cell {
+  height: 104px; background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 22px; backdrop-filter: blur(22px) saturate(180%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.feat-tile {
+  width: 44px; height: 44px; border-radius: 14px; flex: none;
+  display: flex; align-items: center; justify-content: center; line-height: 0; padding: 0; margin: 0;
+  font-size: 22px; color: #1c1e21;
+}
+.feat-tile.f-green { background: linear-gradient(160deg, #4ade80, #16a34a); }
+.feat-tile.f-blue { background: linear-gradient(160deg, #60a5fa, #2563eb); }
+.feat-tile.f-orange { background: linear-gradient(160deg, #fbbf24, #ea580c); }
+.feat-tile.f-purple { background: linear-gradient(160deg, #c084fc, #7c3aed); }
+.feat-label {
+  font-size: clamp(10px, 2.6vw, 12px); font-weight: 600; text-align: center; white-space: nowrap;
+  height: 20px; display: flex; align-items: center; justify-content: center; width: 100%;
+  overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.1px; min-width: 0;
+}
+
+.token-card {
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: 30px;
+  -webkit-backdrop-filter: blur(22px) saturate(180%); padding: 20px; box-shadow: var(--shadow);
+  backdrop-filter: blur(22px) saturate(180%); padding: 20px; box-shadow: var(--shadow);
+}
+.token-card label { font-weight: 700; display: block; margin-bottom: 8px; }
+.token-row { display: flex; gap: 8px; }
+.token-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 15px;
+  padding: 12px 14px; background: var(--surface2); text-align: left;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 14px; padding: 12px 18px; font-weight: 700;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.btn-primary, .btn-create-repo {
+  background: linear-gradient(160deg, var(--amber), var(--amber-strong)); color: #fff; border: 0;
+}
+.btn-block { width: 100%; margin-top: 12px; }
+.btn-demo { width: 100%; border: 2px dashed var(--amber); background: transparent; color: var(--amber-ink); margin-top: 10px; }
+.btn-danger { background: #e5484d; color: #fff; }
+.btn-danger-block { width: 100%; background: #e5484d; color: #fff; margin-top: 16px; }
+.btn-ghost { background: var(--glass); }
+/* Compact "New Repository" button so it stays on the same line as the
+   title at 360px (before, it wrapped below the title and the header
+   grew to ~108px tall). */
+.btn-create { background: #1f883d; color: #fff; border: 0; white-space: nowrap; flex: none; padding: 8px 10px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 16px 0 4px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--glass-border); }
+.token-steps { font-size: 13px; line-height: 1.9; color: var(--muted); padding-inline-start: 20px; }
+
+/* App shell — appbar scrolls with the page (position: static, NOT pinned).
+   Top padding 60px: the Dynamic Island ends at ~45px, so 60px leaves a
+   15px gap above the appbar. (Was 76px — part of the home-screen
+   compaction so the last repo card fits above the bottom Dock.) */
+.app-screen { padding: calc(56px + env(safe-area-inset-top, 0px)) 0 40px; }
+.appbar {
+  position: static; display: flex; align-items: center; gap: 8px;
+  background: var(--nav-bg); border: 1px solid var(--glass-border); border-radius: 20px;
+  -webkit-backdrop-filter: blur(24px) saturate(180%); padding: 10px 12px; margin: 0 10px; box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(24px) saturate(180%); padding: 10px 12px; margin: 0 10px; box-shadow: var(--shadow-sm);
+}
+.appbar-avatar { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--glass-border); flex: none; object-fit: cover; }
+.appbar-who { flex: 1; min-width: 0; }
+.appbar-who strong, .appbar-who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appbar-who span { font-size: 12px; color: var(--muted); font-family: "JetBrains Mono", monospace; }
+.preview-tag {
+  background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px;
+  padding: 3px 9px; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.spinning { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* 208px trailing padding: at max scroll the last element clears the
+   fixed Dock by ~180px (measured) on every screen using .app-content. */
+.app-content { padding: 12px 10px 208px; }
+
+/* Bottom Dock */
+.tabbar {
+  position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(500px, calc(100% - 24px)); z-index: 50;
+  display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: end;
+  background: var(--nav-bg); border: 1px solid var(--glass-border); border-radius: 26px;
+  -webkit-backdrop-filter: blur(26px) saturate(190%); padding: 8px 6px 6px; box-shadow: var(--shadow);
+  backdrop-filter: blur(26px) saturate(190%); padding: 8px 6px 6px; box-shadow: var(--shadow);
+}
+.tabbar button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 20px; position: relative; padding: 2px 0; }
+.tabbar button small { font-size: 10.5px; font-weight: 600; }
+.tabbar button.tab-active { color: var(--amber); }
+.tabbar button.tab-active::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--amber); }
+.tabbar button:hover span { transform: scale(1.15); }
+.tab-badge {
+  position: absolute; top: -2px; inset-inline-end: 8px; background: #e5484d; color: #fff;
+  font-size: 10px; border-radius: 999px; min-width: 17px; height: 17px; display: flex; align-items: center; justify-content: center; padding: 0 4px;
+}
+/* The FAB itself is the accent colour — no fixed yellow glow behind it. */
+.tabbar button.fab {
+  width: 58px; height: 58px; border-radius: 32%; margin-top: -24px;
+  background: linear-gradient(160deg, var(--amber), var(--amber-strong));
+  color: #fff; font-size: 27px; font-weight: 400; border: 3px solid rgba(255,255,255,.5);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--amber) 25%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Home / repos — compacted (round 16) so a 3-repo home fits above the
+   fixed Dock on first paint: tighter header, stat card and cards. */
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.home-head h2 { font-size: 23px; font-weight: 900; margin: 0; letter-spacing: -0.5px; line-height: 1.15; flex: 1 1 auto; min-width: 0; }
+.home-head > div { flex: 1 1 auto; min-width: 0; }
+.home-head p { margin: 2px 0 0; }
+.search-pill {
+  display: flex; align-items: center; gap: 8px; background: var(--glass);
+  border: 1px solid var(--glass-border); border-radius: 999px; padding: 7px 16px;
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+.search-pill input { flex: 1; min-width: 0; border: 0; background: none; outline: none; }
+.stat-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, rgba(10,132,255,.14), var(--glass) 60%);
+  border: 1px solid var(--glass-border); border-radius: 26px;
+  -webkit-backdrop-filter: blur(22px) saturate(180%); padding: 12px; margin-top: 8px;
+  backdrop-filter: blur(22px) saturate(180%); padding: 12px; margin-top: 8px;
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.45);
+}
+/* Preview's blue accent blob peeking from the card corner (mirrors with dir). */
+.stat-card::after {
+  content: ""; position: absolute; width: 120px; height: 120px; border-radius: 50%;
+  background: rgba(10,132,255,.14); top: -52px; inset-inline-end: -30px; pointer-events: none;
+}
+html[data-theme="dark"] .stat-card { background: linear-gradient(135deg, rgba(10,132,255,.24), var(--glass) 60%); }
+html[data-theme="dark"] .stat-card::after { background: rgba(10,132,255,.24); }
+.stat-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none; }
+.stat-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.stat-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-who strong { font-size: 19px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-who span { color: var(--muted); font-size: 13px; }
+.stat-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.stat-numbers div { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 16px; padding: 6px; text-align: center; }
+.stat-numbers b { display: block; font-size: 20px; color: #0a84ff; }
+html[data-theme="dark"] .stat-numbers b { color: #54aeff; }
+.stat-numbers span { font-size: 12px; color: var(--muted); }
+.filter-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.seg {
+  display: flex; gap: 4px; background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 999px; padding: 4px; overflow-x: auto; white-space: nowrap; flex: 1; min-width: 0;
+  -webkit-backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 8px 14px; font-weight: 600; white-space: nowrap; }
+.seg button.seg-active { background: var(--amber); color: #fff; }
+.view-toggle { flex: none; }
+.repo-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-bottom: 12px; }
+@media (min-width: 760px) { .repo-list-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.repo-list-list { grid-template-columns: 1fr; }
+.repo-card {
+  min-width: 0;
+  position: relative; background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 30px; backdrop-filter: blur(22px) saturate(180%); padding: 11px; box-shadow: var(--shadow);
+}
+.repo-card-body { cursor: pointer; }
+/* Grid cards (round 16): blob + name share one row instead of stacking,
+   so a 2-row home fits above the Dock — the card is ~50px shorter. */
+.repo-list-grid .repo-card-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.repo-list-grid .repo-blob { margin-bottom: 0; }
+.repo-list-grid .repo-name { flex: 1; }
+.repo-list-grid .repo-desc { flex-basis: 100%; margin: 0; }
+.repo-list-grid .repo-meta { flex-basis: 100%; margin-top: 0; }
+.repo-list-grid .visibility-pill { margin-top: 0; }
+.repo-menu-btn {
+  position: absolute; top: 12px; inset-inline-end: 12px; width: 38px; height: 38px;
+  border-radius: 50%; border: 0; background: var(--glass-strong); font-size: 18px; z-index: 2;
+}
+.repo-blob {
+  width: 38px; height: 38px; border-radius: 12px; flex: none;
+  background: linear-gradient(160deg, #93c5fd, #2563eb); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.repo-blob.blob-butter { background: linear-gradient(160deg, #fde68a, #f59e0b); color: #fff; }
+.repo-blob.blob-peach { background: linear-gradient(160deg, #fdba74, #ea580c); color: #fff; }
+.repo-blob.blob-lav { background: linear-gradient(160deg, #c4b5fd, #8b5cf6); color: #fff; }
+.repo-blob.blob-sky { background: linear-gradient(160deg, #93c5fd, #2563eb); color: #fff; }
+/* Repo names never wrap mid-word ("test-azr-" / "upload",
+   "golden-" / "orchard"): one line, truncated with … — the same rule
+   as the file-list names. The ••• menu sits on top of the card, hence
+   the reserved end padding. min-width: 0 lets the name shrink and
+   ellipsize inside the list view's flex row too. */
+.repo-name { font-size: 15px; margin: 0; padding-inline-end: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.repo-list-list .repo-name { padding-inline-end: 48px; }
+/* Round 19: the repo name is an LTR island, so in RTL its text starts at
+   the LEFT of the name box — exactly where the ••• menu sits
+   (inset-inline-end = left in RTL). The LTR padding-inline-end rule
+   above resolves to padding-right and leaves the left side bare, so the
+   button covered the first 38px of the name ("te⋮st-azr…"). Reserve the
+   menu's side in RTL too. */
+[dir="rtl"] .repo-name { padding-left: 40px; }
+[dir="rtl"] .repo-list-list .repo-name { padding-left: 48px; }
+.repo-desc { font-size: 13px; color: var(--muted); margin: 8px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
+.repo-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12.5px; color: var(--muted); margin-top: 6px; align-items: center; }
+.repo-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.lang-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 4px; }
+.visibility-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 8px; }
+.visibility-pill.is-public { background: #d1f4e0; color: #116329; }
+.visibility-pill.is-private { background: #fdeecb; color: #7a4a00; }
+.repo-list-list .repo-card-body { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.repo-list-list .repo-desc { flex-basis: 100%; margin: 0; }
+.empty { color: var(--muted); text-align: center; grid-column: 1 / -1; }
+
+/* Sheets */
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 80; background: rgba(10, 12, 24, .38);
+  -webkit-backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  display: flex; align-items: flex-end; justify-content: center;
+  /* Sheet sits just above the fixed tab bar, never under it. */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+.sheet {
+  width: 100%; max-width: 520px; max-height: min(88dvh, calc(100dvh - 120px)); overflow-y: auto;
+  background: var(--sheet-bg); backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--glass-border); border-bottom: none;
+  border-radius: 32px 32px 0 0; padding: 10px 18px 28px; box-shadow: var(--shadow);
+}
+@media (min-width: 720px) { .sheet { border-radius: 32px; margin-bottom: 24px; } }
+.sheet-grab { width: 44px; height: 5px; border-radius: 999px; background: rgba(120, 120, 130, 0.5); margin: 2px auto 12px; cursor: pointer; min-height: 26px; }
+.sheet-title { margin: 0 0 12px; font-size: 19px; }
+.sheet-text { color: var(--muted); line-height: 1.6; }
+.sheet-actions { display: flex; gap: 10px; margin-top: 16px; }
+.sheet-actions .btn { flex: 1; }
+.sheet-sub { margin: 16px 0 6px; }
+.menu-list { display: flex; flex-direction: column; }
+.menu-list button {
+  display: flex; align-items: center; gap: 12px; background: none; border: 0;
+  border-bottom: 1px solid var(--glass-border); padding: 14px 4px; font-size: 16px; font-weight: 600; text-align: start;
+}
+.menu-list button:last-child { border-bottom: 0; }
+.menu-blob { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+.b-blue { background: #dbeafe; } .b-green { background: #dcfce7; } .b-orange { background: #ffedd5; }
+.b-purple { background: #ede9fe; } .b-pink { background: #fce7f3; }
+.danger-text { color: #e5484d; }
+.pick-list { display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
+.pick-item { background: none; border: 0; border-bottom: 1px solid var(--glass-border); padding: 12px 4px; text-align: start; font-size: 15px; }
+.input {
+  width: 100%; border: 1px solid var(--line); border-radius: 15px;
+  padding: 12px 14px; background: var(--surface2); margin-bottom: 10px;
+}
+.clone-row { display: flex; gap: 8px; align-items: center; }
+.clone-row code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(0, 0, 0, 0.06); border-radius: 8px; padding: 8px; font-size: 12px; }
+.history-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--glass-border); align-items: flex-start; }
+.history-row small { color: var(--muted); }
+.notif-row { border-bottom: 1px solid var(--glass-border); padding: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+.notif-row small { color: var(--muted); }
+.pill-new { background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; align-self: flex-start; }
+
+/* Account */
+.account-hero { display: flex; gap: 14px; align-items: center; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 26px; padding: 18px; backdrop-filter: blur(22px); box-shadow: var(--shadow); }
+.account-avatar { width: 82px; height: 82px; border-radius: 50%; object-fit: cover; }
+.account-hero h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.account-hero p { margin: 4px 0 8px; color: var(--muted); }
+.info-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 26px; padding: 8px 16px; margin-top: 14px; backdrop-filter: blur(22px); }
+.info-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--glass-border); flex-wrap: nowrap; }
+.info-row:last-child { border-bottom: 0; }
+.info-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info-row > b { white-space: nowrap; flex: none; }
+.info-row .seg, .info-row .accent-dots { flex: none; min-width: 0; max-width: 100%; }
+.info-blob { width: 36px; height: 36px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.accent-dots { display: flex; gap: 8px; }
+.accent-dot { width: 30px; height: 30px; border-radius: 50%; border: 0; }
+.accent-dot.is-selected { outline: 2px solid var(--ink); outline-offset: 2px; transform: scale(1.12); }
+
+/* GitHub-exact screens are ONE piece with the app — not a pasted-in
+   white rectangle. The container IS the app glass itself, FULL-BLEED
+   to the screen edges, and every inner surface (header, commit bar,
+   table, code area, README) uses the app's own glass vars
+   (--glass / --glass-strong / --glass-border) in BOTH light and dark
+   mode — GitHub's solid #fff / #f6f8fa / #0d1117 / #161b22 surfaces are
+   gone. GitHub's content (text, icons, layout, green Code button,
+   orange tab underline, blue links) stays GitHub-like and readable;
+   only the surfaces blend into the app's palette. */
+.gh-wrap {
+  background: var(--glass); color: #1f2328; border: 0; border-radius: 0;
+  /* No top margin: the site header's own padding reaches y=0 (behind
+     the island), so there is no gradient band above it. */
+  margin: 0 -22px; padding: 0 22px 180px;
+  --gh-pad: 22px;
+  /* Short content still fills the viewport with glass — no mint gap below. */
+  min-height: 100dvh;
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: none;
+}
+/* Full-bleed GitHub surfaces: the table, commit bar, README, quick-setup
+   and viewer cards stretch edge to edge — no floating white card with
+   side margins. Inner cells keep their own padding, so content stays inset. */
+.gh-table-card, .gh-home-box, .fv-card, .gh-readme, .gh-quick,
+.gh-wrap > .gh-commit-bar {
+  margin-inline: calc(-1 * var(--gh-pad, 22px));
+  border-inline-width: 0;
+  border-radius: 0;
+}
+html[data-theme="dark"] .gh-wrap { color: #e6edf3; }
+/* Center content (View options): narrow the GitHub-exact column and
+   centre it, exactly like github.com's "Center content" toggle. */
+.gh-wrap.gh-centered { max-width: 880px; margin-inline: auto; }
+.gh-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gh-avatar { width: 26px; height: 26px; border-radius: 50%; }
+.gh-repo-name { font-size: 19px; font-weight: 700; color: #1f2328; }
+html[data-theme="dark"] .gh-repo-name { color: #1f2328; }
+.gh-badge { font-size: 12px; border: 1px solid var(--glass-border); border-radius: 999px; padding: 2px 9px; color: #57606a; }
+.gh-counters { margin-inline-start: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .gh-counters { flex: 1 1 100%; margin-inline-start: 0; }
+  .gh-counters .gh-btn { flex: 1 1 0; justify-content: center; }
+}
+.gh-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 6px; color: #1f2328;
+  padding: 7px 11px; font-size: 13.5px; font-weight: 500;
+}
+html[data-theme="dark"] .gh-btn { color: #e6edf3; }
+.gh-btn.is-on { background: #ddf4ff; border-color: #54aeff; }
+.gh-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--glass-border); margin-top: 18px; overflow-x: auto; }
+.gh-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; font-size: 14px; color: #57606a; white-space: nowrap; }
+.gh-tabs button.gh-tab-active { color: #1f2328; font-weight: 600; border-bottom-color: #f9826c; }
+html[data-theme="dark"] .gh-tabs button.gh-tab-active { color: #e6edf3; }
+.gh-empty { text-align: center; color: #57606a; padding: 40px 0; }
+.gh-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.gh-toolbar .gh-btn { white-space: nowrap; }
+.gh-code-btn { background: #1f883d; color: #fff; border-color: #1f883d; font-weight: 600; }
+.gh-commit-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; background: var(--glass-strong); border: 1px solid var(--glass-border);
+  border-radius: 8px; padding: 15px 18px; margin-top: 14px; min-height: 52px;
+}
+/* Commit bar must stay on ONE row at phone width (official GitHub):
+   the ••• + History icons were wrapping to a second row at 390px
+   because the bar was ~14px too wide. No wrap, tighter padding,
+   author name ellipsizes first. */
+@media (max-width: 480px) {
+  .gh-commit-bar { padding: 10px 10px; gap: 6px; min-height: 48px; }
+  .gh-author { max-width: 96px; }
+  .gh-commit-time { font-size: 12px; }
+  .gh-commit-count { font-size: 12px; padding: 2px 3px; }
+  .gh-commit-bar .gh-mini-avatar { width: 20px; height: 20px; }
+  .gh-commit-bar .gh-icon-btn { width: 30px; height: 30px; }
+}
+@media (max-width: 380px) {
+  .gh-author { max-width: 80px; }
+  .gh-commit-bar { padding: 12px 10px; gap: 6px; }
+}
+.gh-history { margin-inline-start: auto; }
+
+.gh-mini-avatar { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.gh-commit-author { display: inline-flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.gh-author { font-family: "JetBrains Mono", monospace; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
+.gh-commit-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+@media (max-width: 700px) { .gh-commit-msg { display: none; } }
+.gh-commit-time { color: #57606a; font-size: 13px; white-space: nowrap; }
+.gh-layout { display: grid; gap: 16px; margin-top: 14px; }
+@media (min-width: 1024px) { .gh-layout { grid-template-columns: 1fr 296px; } }
+.gh-table-card { border: 1px solid var(--glass-border); border-radius: 8px; overflow: hidden; background: var(--glass); }
+
+.gh-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.gh-table th { text-align: start; font-size: 12.5px; color: #57606a; font-weight: 600; padding: 8px 16px; border-bottom: 1px solid var(--glass-border); background: var(--glass-strong); white-space: nowrap; }
+html[data-theme="dark"] .gh-table th { color: #8b949e; }
+.gh-table th:nth-child(3) { width: 150px; text-align: end; }
+/* The message column exists only on wide screens (≥1013px viewport):
+   below that it is removed from the DOM entirely (RepoFiles
+   useIsNarrow), so it takes no space and the date column becomes
+   nth-child(2). The 42% width is scoped to desktop only — a
+   hidden-but-present message cell in table-layout:fixed starved the
+   Name column to ~78px at 390px ("erp_data.json" as "erp_d..."). */
+@media (min-width: 1013px) { .gh-table th:nth-child(2) { width: 42%; } }
+/* Compact GitHub rows (measured on the official screenshot 43349:
+   123 device px pitch at DPR ~2.62 = ~47 CSS px per row). Names are
+   small (14px) and one line with ellipsis; rows are tight, not tall. */
+.gh-table td { padding: 9px 16px; border-bottom: 1px solid var(--glass-border); font-size: 14px; vertical-align: middle; }
+
+@media (max-width: 1012px) {
+  /* Below 1013px there is no message column at all (removed from the
+     DOM), so the date column is nth-child(2) — NO nth-child(2) hiding
+     rule may live here, or it would hide the date column. The date
+     column is a fixed 120px (round 20: 100px was too narrow for the
+     Arabic date text and the "تاريخ آخر التزام" header — both
+     overflowed their content box into the name's padding); the name
+     column takes the rest. */
+  .gh-table { table-layout: fixed; }
+  .gh-table th:nth-child(2) { width: 120px; font-size: 12.5px; white-space: nowrap; }
+  .gh-table td.gh-date { width: 120px; }
+  /* Phone rows stay compact like GitHub (~47px): 12px vertical padding,
+     small 14px names, 12.5px date — not the old 21px tall rows. */
+  .gh-table td { padding: 12px 16px; }
+}
+@media (max-width: 380px) {
+  .gh-table td { padding: 12px 12px; }
+  .gh-date { font-size: 12px; }
+}
+.gh-row { cursor: pointer; }
+.gh-row:hover { background: var(--glass-strong); }
+
+.gh-folder { color: #54aeff; }
+.gh-file { color: #656d76; }
+/* File name: ONE line, never wrapped mid-word, never cut off silently.
+   The flex row gives the name the whole remaining width; a too-long
+   name ends in "…" and the full name is on the title attribute / tap.
+   (The old `overflow-wrap: anywhere` broke ".gitignore" into
+   ".gitign / ore" — removed.) */
+.gh-entry { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.gh-entry > span:first-child { flex: none; display: inline-flex; }
+/* Round 20: the name span SHRINK-WRAPS its text (flex: 0 1 auto)
+   instead of filling the cell (flex: 1 1 auto). With flex:1 the span
+   filled the whole cell and its LTR text aligned to the span's far
+   edge — in RTL that is the LEFT edge, next to the date column, so a
+   short name ("Azr-0.1.10") sat right against "منذ 13 ساعات" with its
+   folder icon stranded far away on the right. Shrink-wrapped, the
+   name sits directly next to its icon in both directions, and the
+   date column keeps its distance. Long names still grow to fill the
+   cell and ellipsize at the right (start visible, "erp_data.j…") —
+   the left-ellipsis the round-13 fix removed is not reintroduced. */
+.gh-entry-name {
+  color: #0969da; font-weight: 500; font-size: 14px; flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: normal; word-break: normal;
+}
+.gh-table td:first-child { min-width: 0; }
+/* Latin file/repo names are always LTR islands (unicode-bidi: isolate):
+   in RTL they used to render backwards — ".github" became "github.",
+   "shop-" became "-shop" — and long names ellipsized from the LEFT
+   ("…_data.json"). direction:ltr + isolate keeps the leading dot and
+   the trailing hyphen in place and the ellipsis on the RIGHT
+   ("erp_data.j…"). */
+.gh-entry-name, .repo-name, .gh-hdr-repo-name, .gh-crumb-link, .gh-crumb-repo,
+.fv-crumb button, .fv-crumb strong, .gh-del-file-head code, .uc-file code,
+.clone-row code, .gh-finder-path, .gh-picked-row span {
+  unicode-bidi: isolate; direction: ltr;
+}
+html[data-theme="dark"] .gh-entry-name { color: #4493f8; }
+.gh-meta-line { display: none; color: #57606a; font-size: 12.5px; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Official mobile file rows show name + date only — no message line. */
+.gh-msg { color: #57606a; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-date { text-align: end; color: #57606a; font-size: 12.5px; white-space: nowrap; }
+.gh-new-tag { background: #1f883d; color: #fff; font-size: 10px; border-radius: 4px; padding: 2px 5px; margin-inline-start: 6px; }
+.gh-view-all { width: 100%; border: 0; background: none; color: #0969da; padding: 13px; font-weight: 600; }
+.gh-about h4 { margin: 0 0 8px; font-size: 15px; }
+.gh-about p { color: #57606a; font-size: 13.5px; line-height: 1.6; }
+.gh-about-row { display: flex; align-items: center; gap: 6px; padding: 6px 0; font-size: 13.5px; border-top: 1px solid var(--glass-border); }
+.gh-readme { border: 1px solid var(--glass-border); border-radius: 8px; margin-top: 16px; overflow: hidden; background: var(--glass); }
+.gh-readme-head { background: transparent; padding: 12px 16px 0; border-bottom: 1px solid var(--glass-border); }
+.gh-readme-tab { display: inline-block; font-weight: 600; font-size: 14px; padding-bottom: 10px; border-bottom: 2px solid #fd8c73; }
+.gh-readme-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 20px; text-align: center; color: #57606a; }
+.gh-readme-empty b { color: #1f2328; font-size: 17px; }
+.gh-readme-empty p { margin: 0; font-size: 14px; }
+.gh-readme-body { padding: 18px 22px; line-height: 1.65; }
+.gh-readme-body h1 { font-size: 26px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; }
+.gh-readme-body h2 { font-size: 20px; }
+.gh-readme-body code { background: rgba(175, 184, 193, 0.2); border-radius: 6px; padding: 2px 6px; font-size: 13px; }
+.gh-loading, .gh-error { padding: 20px; text-align: center; }
+.gh-error { color: #cf222e; }
+/* Round 32 — vanished-folder note: plain muted text, never red. The
+   folder being gone is a fact about the repo, not an error in what
+   the user did. */
+.gh-note { color: var(--muted); font-size: 14px; margin: 8px 0; }
+
+/* File viewer */
+/* File-viewer breadcrumb: one line, like official GitHub. */
+.fv-crumb { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; gap: 2px; font-size: 15px; padding: 4px 0 12px; }
+.fv-crumb > span { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.fv-crumb button { background: none; border: 0; color: #0969da; font-size: 15px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.fv-crumb strong { color: #1f2328; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.fv-crumb .fv-copy-path { flex: none; }
+html[data-theme="dark"] .fv-crumb strong { color: #e6edf3; }
+.fv-copy-path { margin-inline-start: auto; color: #57606a; }
+.fv-card { border: 1px solid var(--glass-border); border-radius: 8px; overflow: hidden; background: var(--glass); }
+
+.fv-tabs { display: flex; gap: 6px; align-items: center; background: var(--glass); padding: 8px 8px; border-bottom: 1px solid var(--glass-border); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.fv-tabs::-webkit-scrollbar { display: none; }
+.fv-seg { display: flex; background: var(--glass-strong); border-radius: 8px; padding: 3px; gap: 2px; flex: none; }
+.fv-seg button { background: none; border: 0; padding: 6px 9px; font-size: 13.5px; border-radius: 6px; color: #1f2328; flex: none; }
+.fv-tabs button.fv-tab-active { background: var(--glass-strong); color: #1f2328; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.fv-spacer { flex: 1 1 0; min-width: 4px; }
+/* Viewer tabs row was ~4px too wide at 390px (worse at 360px), cutting
+   the last ••• icon button in half. Icon buttons 34px -> 30px and
+   tighter tabs padding/gap so the whole row fits on one line. */
+.fv-icon-btn { width: 30px; height: 30px; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--glass-strong); display: inline-flex; align-items: center; justify-content: center; color: #1f2328; flex: none; padding: 0; }
+/* The file ••• is one of four ••• buttons on these screens: give it a
+   distinct blue outline so it is unmistakable (stays top-right of the
+   viewer card, right of the pencil/Edit icon). */
+.fv-icon-btn.fv-more-btn { border-color: #0969da; color: #0969da; background: #ddf4ff; font-weight: 700; }
+.fv-meta { padding: 14px 2px 10px; font-size: 13.5px; color: #57606a; }
+.fv-meta span { min-width: 0; }
+.fv-filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-code { overflow-x: auto; font-size: 12.5px; background: var(--glass-strong); scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+
+.fv-blame { overflow-x: auto; scrollbar-width: thin; }
+.fv-line { display: flex; min-width: max-content; line-height: 1.6; }
+.tok-tag { color: #0550ae; }
+.tok-attr { color: #0550ae; }
+html[data-theme="dark"] .tok-tag { color: #79c0ff; }
+html[data-theme="dark"] .tok-attr { color: #79c0ff; }
+.fv-lno { width: 44px; flex: none; text-align: end; padding: 2px 10px 2px 0; color: #8b949e; user-select: none; position: sticky; left: 0; background: var(--glass-strong); z-index: 1; }
+
+.fv-line code { white-space: pre; padding: 2px 10px 2px 0; font-family: "JetBrains Mono", monospace; }
+/* View options: wrap lines (no horizontal scroll) */
+.fv-code.fv-wrap { overflow-x: hidden; }
+.fv-code.fv-wrap .fv-line { min-width: 0; }
+.fv-code.fv-wrap .fv-line code { white-space: pre-wrap; word-break: break-word; }
+/* View options: code folding buttons in the line-number gutter */
+.fv-fold-btn { background: none; border: 0; padding: 0 1px; margin-inline-end: 2px; cursor: pointer; color: #57606a; vertical-align: middle; }
+.fv-folded-row { display: block; width: 100%; text-align: start; background: none; border: 0; padding: 4px 12px 4px 54px; font: inherit; font-size: 12px; color: #57606a; cursor: pointer; }
+/* Raw file content view */
+.fv-raw-wrap { margin-top: 10px; }
+.fv-raw { white-space: pre-wrap; word-break: break-word; padding: 16px 12px; margin: 10px 0 0; font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.6; background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 8px; overflow-x: auto; }
+/* Round 19: binary files (ZIP archives and friends) are never rendered
+   as text — GitHub shows no contents at all for them, only "View raw"
+   + Download. The viewer shows this panel instead: name, size, a plain
+   notice, Download / View Raw, and Extract here for ZIP archives. */
+.fv-binary { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 36px 20px; }
+.fv-binary-icon { width: 64px; height: 64px; border-radius: 18px; background: var(--glass-strong); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.fv-binary h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.fv-binary p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.fv-binary-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.fv-binary-name { font-size: 14px; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tok-comment { color: #6a737d; font-style: italic; }
+.tok-string { color: #032f62; }
+html[data-theme="dark"] .tok-string { color: #a5d6ff; }
+.tok-number { color: #0550ae; }
+html[data-theme="dark"] .tok-number { color: #79c0ff; }
+.tok-kw { color: #d73a49; font-weight: 600; }
+.fv-md { padding: 18px 22px; line-height: 1.65; }
+.fv-md h1 { font-size: 24px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; }
+.fv-md code { background: rgba(175, 184, 193, 0.2); border-radius: 6px; padding: 2px 6px; }
+.fv-blame-author { width: 150px; flex: none; font-size: 12px; color: #57606a; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-actions { display: flex; gap: 10px; margin-top: 14px; }
+.fv-actions .btn { flex: 1; white-space: nowrap; padding: 12px 10px; }
+
+/* Create repo form */
+.gh-form { background: var(--glass); color: #1f2328; border: 1px solid var(--glass-border); border-radius: 24px; padding: 26px 20px; max-width: 760px; margin: 0 auto; backdrop-filter: blur(22px) saturate(180%); }
+html[data-theme="dark"] .gh-form { color: #e6edf3; }
+.gh-form h2 { margin: 0 0 6px; font-size: 24px; }
+.gh-form h3 { margin: 22px 0 10px; font-size: 15px; }
+.field { display: block; margin-bottom: 12px; }
+.field > span { display: block; font-weight: 600; font-size: 13.5px; margin-bottom: 5px; }
+.field input, .field select, .field textarea {
+  width: 100%; border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px; background: var(--glass-strong);
+}
+html[data-theme="dark"] .field input, html[data-theme="dark"] .field select, html[data-theme="dark"] .field textarea { color: #e6edf3; }
+.field small { color: #57606a; }
+.visibility-desc { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; font-size: 13.5px; color: #57606a; }
+.switch-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.switch { width: 46px; height: 26px; border-radius: 999px; border: 0; background: #cfd4da; position: relative; }
+.switch.is-on { background: #1f883d; }
+.switch-knob { position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch.is-on .switch-knob { transform: translateX(20px); }
+[dir="rtl"] .switch.is-on .switch-knob { transform: translateX(-20px); }
+.picker-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.hash-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.hash-btn { border: 1px solid var(--glass-border); background: var(--glass-strong); border-radius: 8px; padding: 8px 12px; }
+.hash-btn.is-on { border-color: #1f883d; background: #dafbe1; font-weight: 700; }
+.preview-badge { background: #1f883d; color: #fff; font-size: 10px; border-radius: 999px; padding: 2px 7px; }
+
+/* Upload Centre */
+.upload-centre h2 { font-size: 26px; margin: 0 0 6px; }
+.uc-context { background: var(--amber-soft); color: var(--amber-ink); border-radius: 12px; padding: 11px 14px; font-size: 13.5px; margin: 12px 0; }
+/* Round 33 (A1): per-destination queue switcher — one pill per staged
+   destination; the active one is the accent colour. */
+.uc-queues { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.uc-queue { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-weight: 700; color: var(--text); cursor: pointer; }
+.uc-queue-active { background: var(--amber); border-color: var(--amber); color: #fff; }
+/* Round 33 (A2): publish-conflict block — amber warning card above the
+   review list, with the two choices (use remote / overwrite anyway). */
+.uc-conflict { background: #fdf3d7; border: 1px solid #f0d48a; border-radius: 16px; padding: 14px; margin-top: 14px; }
+.uc-conflict h4 { margin: 0 0 4px; color: #7a4a00; }
+.uc-conflict .uc-row { border-top-color: #f0d48a; }
+.uc-review { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px; padding: 16px; backdrop-filter: blur(22px); }
+.uc-review h3 { margin: 0 0 6px; }
+.uc-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; font-size: 12.5px; font-weight: 700; }
+.uc-pills span { background: var(--glass-strong); border-radius: 999px; padding: 5px 10px; }
+.pill-new { color: #116329; } .pill-upd { color: #7a4a00; } .pill-same { color: #57606a; }
+.uc-list { display: flex; flex-direction: column; }
+.uc-row { display: flex; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--glass-border); }
+.uc-icon { display: inline-flex; align-items: center; flex: none; }
+.uc-file { flex: 1; min-width: 0; }
+.uc-file code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.uc-file small { color: var(--muted); }
+.uc-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 9px; white-space: nowrap; }
+.st-new { background: #d1f4e0; color: #116329; }
+.st-update { background: #fdeecb; color: #7a4a00; }
+.st-identical { background: #e8eaed; color: #57606a; }
+.st-pending { background: #e8eaed; color: #57606a; }
+.uc-progress { height: 8px; background: rgba(0, 0, 0, 0.1); border-radius: 999px; overflow: hidden; margin-top: 12px; }
+.uc-progress div { height: 100%; background: var(--amber); transition: width 0.2s; }
+.job-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 18px; padding: 14px; margin-top: 10px; }
+.job-head { display: flex; justify-content: space-between; gap: 10px; }
+.job-status { font-size: 12px; font-weight: 700; }
+.js-done { color: #116329; } .js-failed { color: #cf222e; } .js-uploading { color: var(--amber-ink); } .js-partial { color: var(--amber-ink); }
+.job-line { font-size: 13px; padding: 4px 0; color: var(--muted); word-break: break-all; }
+
+/* Calendar / misc */
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+.month-dow { font-size: 12px; color: var(--muted); }
+.month-day { padding: 9px 0; border-radius: 10px; font-size: 14px; }
+.month-day.is-today { background: var(--amber); color: #fff; font-weight: 700; }
+.toast {
+  position: fixed; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 100;
+  background: #222; color: #fff; border-radius: 999px; padding: 11px 18px; font-size: 13.5px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); max-width: calc(100% - 32px); text-align: center;
+}
+/* A toast sits above the bottom nav (bottom:96px) and the screens'
+   bottom padding (180px on .gh-wrap, 208px on .app-content) keeps the
+   last row and every action button clear of it at max scroll — a toast
+   must never float over and half-cover the Cancel/Commit buttons. */
+
+/* ---- SVG icons: one place, every icon in the app (no emoji anywhere) ---- */
+.icon-btn svg { width: 19px; height: 19px; }
+.tile-icon svg { width: 30px; height: 30px; }
+.hero-icon svg { width: 52px; height: 52px; }
+.feat-tile svg { width: 22px; height: 22px; }
+.tabbar button svg { width: 21px; height: 21px; }
+.tabbar button.fab svg { width: 26px; height: 26px; }
+.menu-blob svg, .info-blob svg { width: 20px; height: 20px; }
+.uc-icon svg { width: 20px; height: 20px; }
+.gh-btn svg { width: 15px; height: 15px; flex: none; }
+.gh-folder svg, .gh-file svg { width: 19px; height: 19px; vertical-align: -3px; }
+.visibility-pill svg { width: 12px; height: 12px; flex: none; }
+.repo-meta svg { width: 13px; height: 13px; flex: none; }
+.repo-blob svg { width: 22px; height: 22px; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn-create svg { width: 15px; height: 15px; }
+.search-pill svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.gh-about-row svg { width: 14px; height: 14px; flex: none; }
+.gh-readme-head svg { width: 16px; height: 16px; flex: none; }
+.fv-copy-path svg { width: 16px; height: 16px; }
+.job-line svg { width: 14px; height: 14px; vertical-align: -2px; }
+.pick-item svg { width: 15px; height: 15px; vertical-align: -2px; margin-inline-end: 4px; }
+.pick-check { display: inline-flex; margin-inline-start: 4px; color: #1a7f37; vertical-align: -2px; }
+.pick-check svg { margin-inline-end: 0; }
+.tabbar button span { display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---- Phone dimensions (390px and 360px): nothing cut off, nothing overflowing ---- */
+@media (max-width: 480px) {
+  .device { padding: 0 10px; }
+  .island { font-size: 12px; padding: 7px 12px; gap: 6px; }
+  .login-screen { padding-top: 92px; }
+  .login-hero { margin: 18px 0 14px; }
+  .hero-icon { width: 76px; height: 76px; font-size: 44px; margin-bottom: 10px; }
+  .login-hero h1 { font-size: 30px; }
+  .login-hero p { font-size: 14px; }
+  .feat-strip { gap: 8px; margin: 16px 0; }
+  .feat-cell { height: 96px; padding: 8px 2px; gap: 6px; min-width: 0; }
+  .feat-tile { width: 40px; height: 40px; font-size: 19px; border-radius: 12px; }
+  .token-card { padding: 16px; }
+  .appbar { padding: 6px 7px; gap: 4px; }
+  .icon-btn { width: 30px; height: 30px; font-size: 14px; }
+  .appbar-avatar { width: 38px; height: 38px; }
+  .appbar-who strong { font-size: 13.5px; }
+  .seg button { padding: 6px 9px; font-size: 12px; }
+  .accent-dots { gap: 6px; }
+  .accent-dot { width: 24px; height: 24px; }
+  .app-screen { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+  .gh-wrap { margin: 0 -20px; padding: 0 16px 180px; --gh-pad: 16px; }
+  /* NOTE: .gh-site-header / .gh-repo-tabs / .gh-crumb phone values live in
+     the late phone block at the end of this file — the base rules for those
+     selectors are defined AFTER this block, so overrides here would lose. */
+}
+@media (max-width: 380px) {
+  .feat-strip { gap: 6px; }
+  .feat-cell { height: 92px; }
+  .feat-tile { width: 36px; height: 36px; font-size: 17px; }
+  .login-hero h1 { font-size: 28px; }
+  .icon-btn { width: 28px; height: 28px; font-size: 13px; }
+  .appbar { gap: 3px; padding: 6px 7px; }
+  .appbar-avatar { width: 36px; height: 36px; }
+  .appbar-who strong { font-size: 12px; }
+  .preview-tag { padding: 3px 7px; font-size: 10px; }
+  /* Round 16: smaller title + New button at ≤380px so the button stays
+     on the title's line (the wrap cost ~27px of home height). */
+  .home-head h2 { font-size: 21px; }
+  .btn-create { padding: 7px 8px; font-size: 12px; }
+  .home-head { gap: 8px; }
+  .seg button { padding: 7px 10px; font-size: 13px; }
+  .app-grid { gap: 10px; }
+  .tile-icon { width: 54px; height: 54px; }
+  .tile-label { font-size: 11px; }
+  .repo-card { padding: 11px; }
+  .repo-blob { width: 38px; height: 38px; }
+  .repo-name { font-size: 14px; }
+}
+
+/* Preview glass card shadow (shadow-sm + top inset highlight) on every glass panel. */
+.stat-card, .repo-card, .info-card, .feat-cell, .token-card, .account-hero,
+.search-pill, .uc-review, .gh-form, .stat-numbers div {
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.45);
+}
+
+/* ---- Official GitHub screens (repo home / file list / file viewer) ---- */
+.gh-icon-btn { background: none; border: 0; color: #57606a; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex: none; padding: 0; }
+.gh-icon-btn:active { background: var(--glass-strong); }
+.gh-commit-spacer { flex: 1; }
+.app-screen.gh-screen { padding-top: 0; padding-bottom: 0; }
+/* GitHub screens scroll as one page: the header's own padding reaches
+   y=0 (behind the island), so the screen and its content have NO top
+   padding — the wrap's glass starts at the very top and there is no
+   gradient band above the header. No extra 208px trailing space from
+   .app-content either — the wrap's own bottom padding (180px) is the
+   tab-bar clearance, and it also clears the toast zone. */
+.app-screen.gh-screen .app-content { padding-top: 0; padding-bottom: 0; }
+
+/* GitHub site header (official mobile web) — full-bleed with the wrap.
+   Margins/padding use --gh-pad (22px desktop, 16px on phones, set on
+   .gh-wrap): the earlier fixed -22px here overrode the phone media query
+   and made the header 402px wide at a 390px viewport, starving the repo
+   switcher. The header IS the app glass (same var as the wrap, so no
+   seam) and its top padding reaches y=0 behind the island — the island
+   sits on the header's glass, like on the app's own screens. */
+.gh-site-header { display: flex; align-items: center; gap: 4px; background: var(--glass); border-bottom: 1px solid var(--glass-border); margin: 0 calc(-1 * var(--gh-pad, 22px)); padding: calc(54px + env(safe-area-inset-top, 0px)) var(--gh-pad, 22px) 10px; -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+.gh-hdr-btn { background: none; border: 0; color: #1f2328; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex: none; }
+.gh-hdr-btn:active { background: var(--glass-strong); }
+.gh-dots { font-size: 18px; letter-spacing: 2px; color: #1f2328; line-height: 1; }
+.gh-hdr-sep { color: #8b949e; font-size: 20px; flex: none; }
+.gh-hdr-repo { display: flex; align-items: center; gap: 6px; background: var(--glass-strong); border: 0; border-radius: 6px; padding: 7px 10px; flex: 1; min-width: 0; color: #1f2328; font-weight: 600; font-size: 14px; }
+.gh-hdr-repo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gh-hdr-square { border: 1px solid var(--glass-border); width: 36px; height: 36px; }
+.gh-hdr-avatar { border: 0; background: none; padding: 0; flex: none; }
+.gh-hdr-avatar img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; display: block; }
+.gh-repo-tabs { display: flex; align-items: center; gap: 2px; background: var(--glass); border-bottom: 1px solid var(--glass-border); margin: 0 calc(-1 * var(--gh-pad, 22px)); padding: 0 var(--gh-pad, 22px); overflow-x: auto; scrollbar-width: none; }
+/* Round 33 (B): sync status line under the repo tabs. */
+.gh-sync-pill { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 0 0; font-size: 11.5px; font-weight: 700; color: #57606a; }
+.gh-sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #57606a; flex: none; }
+.gh-sync-checking .gh-sync-dot { background: #0969da; }
+.gh-sync-synced .gh-sync-dot { background: #1a7f37; }
+.gh-sync-changed .gh-sync-dot { background: #bf8700; }
+.gh-sync-offline .gh-sync-dot { background: #8b949e; }
+.gh-sync-rate-limited .gh-sync-dot { background: #cf222e; }
+.gh-sync-error .gh-sync-dot { background: #cf222e; }
+.gh-repo-tabs::-webkit-scrollbar { display: none; }
+.gh-repo-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 8px 10px; font-size: 14px; color: #1f2328; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.gh-repo-tab-active { font-weight: 600; border-bottom-color: #fd8c73 !important; }
+.gh-repo-tabs-sep { width: 1px; height: 22px; background: var(--glass-border); margin: 0 4px; flex: none; }
+
+/* Repo home (43409) */
+.gh-repo-head { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.gh-repo-head .gh-avatar { width: 28px; height: 28px; }
+.gh-watch-row { display: flex; gap: 8px; margin-top: 14px; }
+.gh-watch-row .gh-btn { flex: 1; justify-content: center; padding: 9px 8px; }
+.gh-watch-row .gh-watch-chev { flex: none; width: 40px; padding: 9px 0; }
+.gh-star-btn { flex: 0 0 auto !important; padding: 9px 12px !important; }
+.gh-about-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.gh-about { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
+.gh-about-head { display: flex; align-items: center; justify-content: space-between; }
+.gh-about h4 { margin: 0; font-size: 16px; }
+.gh-about p { color: #57606a; font-size: 14px; line-height: 1.6; margin: 10px 0; }
+.gh-about-empty { font-style: italic; }
+.gh-about-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 14px; color: #1f2328; border-top: 0; }
+.gh-about-stats { display: flex; gap: 18px; flex-wrap: wrap; padding: 7px 0; font-size: 14px; color: #57606a; }
+.gh-about-stats span, .gh-about-stats button { display: inline-flex; align-items: center; gap: 5px; }
+.gh-about-stats b { color: #1f2328; }
+.gh-home-box { border: 1px solid var(--glass-border); border-radius: 8px; overflow: hidden; margin-top: 14px; background: var(--glass); }
+.gh-home-box .gh-commit-bar { border: 0; border-radius: 0; margin-top: 0; border-bottom: 1px solid var(--glass-border); }
+.gh-home-box .gh-table tr:last-child td { border-bottom: 0; }
+
+/* File list (43410) */
+.gh-back-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.gh-back-btn { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; color: #1f2328; font-size: 15px; font-weight: 600; padding: 8px 4px; }
+/* Breadcrumbs stay on ONE line (official GitHub): nowrap + ellipsis on
+   the links. The old flex-wrap let owner/repo sit on line 1 and the
+   current file drop to line 2 at 390px. */
+.gh-crumb { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; gap: 2px; font-size: 16px; padding: 12px 0 4px; }
+.gh-crumb > span { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.gh-crumb-link { background: none; border: 0; color: #0969da; font-size: 16px; padding: 2px 4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.gh-crumb-repo { background: none; border: 0; color: #1f2328; font-size: 16px; padding: 2px 4px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.gh-copy-path { margin-inline-start: auto; color: #57606a; }
+
+/* ---- Repo-home sections, Quick setup, commit count (A-to-Z round) ---- */
+.gh-commit-count { background: none; border: 0; color: #57606a; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 2px 4px; flex: none; }
+.gh-topics { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; }
+.gh-topic { background: #ddf4ff; color: #0969da; border: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.gh-sections { margin-top: 18px; border-top: 1px solid var(--glass-border); }
+.gh-section { padding: 16px 0; border-bottom: 1px solid var(--glass-border); }
+.gh-section h4 { margin: 0 0 8px; font-size: 16px; }
+.gh-section-empty { color: #57606a; font-size: 14px; margin: 0 0 10px; }
+.gh-release-row { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 6px 0; font-size: 14px; text-align: start; width: 100%; color: inherit; }
+.gh-release-row small { color: #57606a; }
+.gh-contrib-row { background: none; border: 0; padding: 0; cursor: pointer; }
+.gh-contrib-avatars { display: flex; }
+.gh-contrib-avatars img { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--glass-strong); margin-inline-start: -6px; }
+.gh-contrib-avatars img:first-child { margin-inline-start: 0; }
+.gh-lang-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 4px 0 10px; background: var(--glass-strong); }
+.gh-lang-bar span { display: block; height: 100%; }
+.gh-lang-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
+.gh-lang-row span { margin-inline-start: auto; color: #57606a; }
+.gh-quick { border: 1px solid var(--glass-border); border-radius: 8px; padding: 18px; margin-top: 16px; background: var(--glass); }
+
+/* Staged delete review (GitHub's "Deleting 1 directory in …" page):
+   title, changed-files summary, one card per file to be deleted. */
+.gh-del-review { margin-top: 18px; }
+.gh-del-title { font-size: 20px; font-weight: 700; margin: 0 0 10px; }
+.gh-del-summary { font-size: 14px; color: #57606a; margin: 0 0 14px; }
+.gh-del-list { display: flex; flex-direction: column; gap: 10px; }
+.gh-del-file { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px 14px; }
+
+.gh-del-file-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gh-del-file-head code { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-del-file p { margin: 8px 0 4px; font-size: 14px; color: #cf222e; }
+.gh-del-file small { color: #57606a; font-size: 12.5px; }
+/* Round 25 — delete stage checklist: where the delete is, instead of
+   a bare "Deleting...". Done stages get a check, the current stage is
+   accented, the failed stage is red. */
+.gh-del-stages { list-style: none; margin: 16px 0 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 8px; }
+.gh-del-stage { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #57606a; }
+.gh-del-stage-mark { width: 20px; text-align: center; flex: none; font-weight: 700; }
+/* Round 25: the done checkmark is drawn in CSS (borders), not a
+   checkmark character — the project's emoji scan bans U+2600–U+27BF.
+   The failed mark is × (U+00D7, outside the scan ranges). */
+.gh-del-stage-check { display: inline-block; width: 11px; height: 6px; border-left: 2.5px solid #1a7f37; border-bottom: 2.5px solid #1a7f37; transform: rotate(-45deg) translate(1px, -2px); }
+.gh-del-stage-current { color: var(--ink); font-weight: 600; }
+.gh-del-stage-current .gh-del-stage-mark { color: var(--amber); }
+.gh-del-stage-done { color: #57606a; }
+.gh-del-stage-done .gh-del-stage-mark { color: #1a7f37; }
+.gh-del-stage-failed { color: #cf222e; font-weight: 600; }
+.gh-del-stage-failed .gh-del-stage-mark { color: #cf222e; }
+.gh-del-review .sheet-actions { margin-top: 18px; }
+.gh-quick h4 { margin: 0 0 10px; font-size: 17px; }
+.gh-quick-text { color: #57606a; font-size: 14px; line-height: 1.65; margin: 0 0 12px; }
+.gh-link-btn { background: none; border: 0; padding: 0; color: #0969da; font-weight: 600; font-size: inherit; }
+.gh-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.gh-quick-import { display: block; margin-bottom: 12px; color: #0969da; font-weight: 600; }
+.gh-cli { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; }
+.gh-cli pre { margin: 0 0 10px; font-size: 12px; line-height: 1.7; overflow-x: auto; white-space: pre; font-family: "JetBrains Mono", monospace; }
+
+/* GitHub-exact content in DARK mode: the surfaces are the app's own
+   dark glass (the base rules use --glass / --glass-strong, which flip
+   automatically) — GitHub's #0d1117 / #161b22 surfaces are gone, so
+   nothing reads as a pasted-in dark rectangle. Only text, link and
+   state colours are overridden here. */
+html[data-theme="dark"] .gh-wrap .gh-btn.is-on { background: #0c2d6b; border-color: #1f6feb; }
+html[data-theme="dark"] .gh-wrap .gh-code-btn { background: #1f883d; border-color: #1f883d; color: #fff; }
+html[data-theme="dark"] .gh-wrap .gh-repo-name { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-badge { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-tabs button.gh-tab-active { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-commit-time { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-commit-count { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-entry-name { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-meta-line { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-msg { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-date { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-about p { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-about-row { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-about-stats { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-about-stats b { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-readme-tab { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-readme-body { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-readme-empty { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-readme-empty b { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-view-all { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-crumb-link { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-crumb-repo { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-back-btn { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-icon-btn { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .fv-seg button { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .fv-tabs button.fv-tab-active { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .fv-icon-btn.fv-more-btn { background: #0c2d6b; border-color: #1f6feb; color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .fv-lno { color: #6e7781; }
+html[data-theme="dark"] .gh-wrap .fv-blame-author { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .fv-crumb button { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .fv-crumb strong { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .fv-meta { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .fv-md { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .fv-raw { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .tok-string { color: #a5d6ff; }
+html[data-theme="dark"] .gh-wrap .tok-number { color: #79c0ff; }
+html[data-theme="dark"] .gh-wrap .tok-kw { color: #ff7b72; }
+html[data-theme="dark"] .gh-wrap .gh-section-empty { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-release-row small { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-lang-row span { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-topic { background: #0c2d6b; color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-link-btn { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-quick-import { color: #58a6ff; }
+html[data-theme="dark"] .gh-wrap .gh-quick-text { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-cli { color: #e6edf3; }
+/* GitHub site header + repo tabs in dark mode: text only — the chrome
+   itself is the app's dark glass. */
+html[data-theme="dark"] .gh-hdr-btn { color: #e6edf3; }
+html[data-theme="dark"] .gh-dots { color: #e6edf3; }
+html[data-theme="dark"] .gh-hdr-repo { color: #e6edf3; }
+html[data-theme="dark"] .gh-repo-tabs button { color: #e6edf3; }
+
+/* ---- Issues / Pull requests (A-to-Z part 2) ---- */
+.gh-issues-head { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.gh-issues-title { font-size: 19px; margin: 0; flex: 1 1 auto; min-width: 0; }
+.gh-issues-head .btn-create-repo { flex: none; }
+.gh-search-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--glass-border); border-radius: 8px; background: var(--glass-strong); padding: 8px 12px; margin-top: 12px; color: #57606a; }
+.gh-search-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 14px; background: transparent; color: inherit; }
+.gh-count-tabs { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--glass-border); overflow-x: auto; }
+.gh-count-tabs button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-bottom: 2px solid transparent; color: #57606a; font-size: 14px; font-weight: 600; padding: 8px 10px; white-space: nowrap; }
+.gh-count-tabs button.is-on { color: #1f2328; border-bottom-color: #fd8c73; }
+.gh-filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.gh-filter-bar button { display: inline-flex; align-items: center; gap: 4px; background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; color: #1f2328; }
+.gh-issue-list { margin-top: 12px; border: 1px solid var(--glass-border); border-radius: 8px; overflow: hidden; background: var(--glass); }
+.gh-issue-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--glass-border); padding: 12px 14px; text-align: start; color: inherit; }
+.gh-issue-row:last-child { border-bottom: 0; }
+.gh-issue-list.is-compact .gh-issue-row { padding: 7px 14px; }
+.gh-issue-open { color: #1a7f37; flex: none; margin-top: 2px; }
+.gh-issue-closed { color: #8250df; flex: none; margin-top: 2px; }
+.gh-issue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gh-issue-title { font-size: 15px; font-weight: 600; color: #1f2328; overflow-wrap: anywhere; }
+.gh-issue-meta { font-size: 12.5px; color: #57606a; }
+.gh-issue-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.gh-label { display: inline-block; border: 1px solid; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; }
+.gh-issue-chev { color: #8b949e; transform: rotate(-90deg); flex: none; margin-top: 4px; }
+.gh-empty { text-align: center; color: #57606a; padding: 36px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gh-empty p { margin: 0; font-size: 14px; }
+.gh-empty b { color: #1f2328; font-size: 16px; }
+.gh-label-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.gh-label-pick { background: none; border: 1px solid transparent; border-radius: 999px; padding: 2px; }
+.gh-label-pick.is-on { border-color: #0969da; background: #ddf4ff; }
+.gh-detail-head { display: flex; align-items: flex-start; gap: 8px; font-size: 16px; }
+.gh-detail-head b { flex: 1; min-width: 0; }
+.gh-detail-meta { color: #57606a; font-size: 13px; margin: 8px 0; }
+.gh-comment { display: flex; gap: 8px; padding: 10px 0; border-top: 1px solid var(--glass-border); }
+.gh-comment p { margin: 4px 0 0; font-size: 14px; line-height: 1.55; }
+.gh-comment small { color: #57606a; }
+.gh-comment-box { display: flex; gap: 8px; margin-top: 10px; }
+.gh-comment-box .input { flex: 1; min-width: 0; }
+
+/* ---- Notifications inbox ---- */
+.gh-notif-head { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.gh-notif-group { font-size: 13px; color: #57606a; margin: 16px 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+.gh-notif-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px 14px; margin-top: 8px; text-align: start; color: inherit; }
+.gh-notif-row.is-unread { border-color: #0969da; background: #ddf4ff; }
+.gh-notif-dot { width: 8px; height: 8px; border-radius: 50%; background: #0969da; flex: none; margin-top: 6px; }
+.gh-notif-row:not(.is-unread) .gh-notif-dot { background: #d1d9e0; }
+.gh-notif-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gh-notif-title { font-size: 14.5px; font-weight: 600; color: #1f2328; overflow-wrap: anywhere; }
+.gh-notif-meta { font-size: 12.5px; color: #57606a; }
+.gh-plain-top { margin-top: 8px; }
+
+/* ---- File finder ---- */
+.gh-finder-hint { color: #57606a; font-size: 12.5px; margin: 10px 2px 0; }
+.gh-finder-list { margin-top: 10px; border: 1px solid var(--glass-border); border-radius: 8px; overflow: hidden; background: var(--glass); max-height: 60vh; overflow-y: auto; }
+.gh-finder-row { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--glass-border); padding: 10px 12px; font-size: 13.5px; text-align: start; color: inherit; }
+.gh-finder-row:last-child { border-bottom: 0; }
+.gh-finder-row.is-sel { background: #ddf4ff; }
+.gh-finder-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-finder-count { color: #57606a; font-size: 12.5px; margin: 10px 2px 0; }
+
+/* ---- Create-file form + Upload form ---- */
+.gh-form-page { margin-top: 4px; }
+.gh-create-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 15px; padding: 12px 0 4px; }
+.gh-create-name { flex: 1 1 140px; min-width: 120px; border: 1px solid var(--glass-border); border-radius: 6px; padding: 7px 10px; font-size: 14px; background: var(--glass-strong); color: inherit; }
+.gh-create-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.gh-mini-select { border: 1px solid var(--glass-border); border-radius: 6px; background: var(--glass-strong); font-size: 12.5px; padding: 5px 6px; color: inherit; }
+.gh-create-editor { min-height: 220px; font-family: "JetBrains Mono", monospace; font-size: 13.5px; line-height: 1.6; }
+.gh-create-preview { border: 1px solid var(--glass-border); border-radius: 8px; background: var(--glass); padding: 16px; min-height: 220px; line-height: 1.65; }
+.gh-create-preview pre { margin: 0; font-family: "JetBrains Mono", monospace; font-size: 13px; white-space: pre-wrap; }
+.gh-dropzone { border: 2px dashed var(--glass-border); border-radius: 12px; background: var(--glass-strong); padding: 28px 16px; margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #57606a; cursor: pointer; }
+.gh-dropzone.is-over { border-color: #0969da; background: #ddf4ff; }
+.gh-dropzone b { color: #1f2328; font-size: 15px; }
+.gh-picked-list { margin-top: 14px; }
+.gh-picked-row { display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--glass-border); font-size: 14px; }
+.gh-picked-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-radio-group { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.gh-radio { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; }
+.gh-radio input { margin-top: 3px; accent-color: #0969da; }
+
+/* ---- Repository settings ---- */
+.gh-set-head { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.gh-set-section { font-size: 15px; margin: 22px 0 8px; }
+.gh-set-section.danger { color: #cf222e; }
+.gh-set-card { border: 1px solid var(--glass-border); border-radius: 8px; background: var(--glass); padding: 6px 14px; }
+.gh-set-card.danger { border-color: #ff8182; }
+.gh-set-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--glass-border); }
+.gh-set-row:last-child { border-bottom: 0; }
+.gh-set-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gh-set-label b { font-size: 14.5px; }
+.gh-set-label small { font-size: 12.5px; color: #57606a; line-height: 1.5; }
+.gh-set-link { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--glass-border); padding: 12px 0; font-size: 14.5px; text-align: start; color: inherit; }
+.gh-set-link:last-child { border-bottom: 0; }
+.gh-inline-row { display: flex; gap: 8px; align-items: center; }
+.gh-inline-row .input { flex: 1; min-width: 0; }
+
+/* ---- Profile menu ---- */
+.gh-profile-head { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; border-bottom: 1px solid var(--glass-border); margin-bottom: 8px; }
+.gh-profile-head div { display: flex; flex-direction: column; }
+.gh-profile-head small { color: #57606a; }
+.gh-profile-avatar { width: 44px; height: 44px; border-radius: 50%; }
+
+/* Markdown preview in the app's monospace setting */
+.fv-md-mono { font-family: "JetBrains Mono", monospace; }
+.fv-md-mono h1, .fv-md-mono h2, .fv-md-mono h3 { font-family: "JetBrains Mono", monospace; }
+
+/* ---- Dark mode for the new screens: text and state colours only ----
+   (surfaces are the app's dark glass via the base rules). */
+html[data-theme="dark"] .gh-wrap .gh-search-row { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-search-row input { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-count-tabs button { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-count-tabs button.is-on { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-filter-bar button { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-issue-title { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-issue-meta { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-empty { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-empty b { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-detail-meta { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-comment small { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-notif-row.is-unread { background: #0c2d6b; border-color: #1f6feb; }
+html[data-theme="dark"] .gh-wrap .gh-notif-title { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-notif-meta { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-notif-group { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-finder-row.is-sel { background: #0c2d6b; }
+html[data-theme="dark"] .gh-wrap .gh-finder-hint { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-finder-count { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-create-name { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-mini-select { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-create-preview { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-dropzone { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-dropzone.is-over { border-color: #58a6ff; background: #0c2d6b; }
+html[data-theme="dark"] .gh-wrap .gh-dropzone b { color: #e6edf3; }
+html[data-theme="dark"] .gh-wrap .gh-set-card.danger { border-color: #8e1519; }
+html[data-theme="dark"] .gh-wrap .gh-set-label small { color: #8b949e; }
+html[data-theme="dark"] .gh-wrap .gh-profile-head small { color: #8b949e; }
+
+/* ---- Late phone overrides (must stay at the end of the file) ----
+   The base rules for .gh-site-header, .gh-repo-tabs and .gh-crumb are
+   defined after the first ≤480px block, so phone values for them only win
+   here. Phone header: tighter buttons so the repo switcher shows "shop-"
+   in full. Phone breadcrumbs: 14px so names are not starved. */
+@media (max-width: 480px) {
+  .gh-site-header { gap: 2px; }
+  .gh-hdr-btn { padding: 4px; }
+  .gh-hdr-square { width: 32px; height: 32px; }
+  .gh-hdr-repo { padding: 7px 8px; }
+  .gh-crumb, .fv-crumb { font-size: 14px; }
+  .gh-crumb-link, .gh-crumb-repo, .fv-crumb button, .fv-crumb strong { font-size: 14px; padding: 2px 2px; }
+}

@@ -1,0 +1,13 @@
+{
+  "description": "Root package for the GitHub-Manager Heroku deploy. The real app lives in github-manager/; this file exists only because Heroku's Node.js buildpack requires a package.json at the repository root. It delegates everything to the app folder. There is intentionally NO build script here: the app's own postinstall (npm run build) runs the Vite build during the delegated install, so a root build script would build twice.",
+  "engines": {
+    "node": "20.x"
+  },
+  "name": "github-manager-root",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix github-manager install --include=dev",
+    "start": "npm --prefix github-manager start"
+  },
+  "version": "35.3.1"
+}
