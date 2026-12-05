@@ -262,7 +262,7 @@ const pubOpts = (mock) => ({
   const ar = Object.keys(STR.ar).sort();
   const missing = en.filter((k) => !STR.ar[k]);
   const extra = ar.filter((k) => !STR.en[k]);
-  check('P9 i18n: 537 keys EN+AR, identical sets', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('P9 i18n: 536 keys EN+AR, identical sets', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 console.log(`\nTEST20: ${pass} PASS, ${fail} FAIL`);

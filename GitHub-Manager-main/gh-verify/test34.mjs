@@ -29,14 +29,14 @@ function check(name, ok, detail = '') { if (ok) { passes += 1; console.log(`PASS
 function ok(status, body, headers = {}) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } }); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
 check('A0 rate limit: RETRY_AFTER_MAX_MS is 1 hour (legitimate Retry-After honoured in full)', RETRY_AFTER_MAX_MS === 3600000, `ms=${RETRY_AFTER_MAX_MS}`);
 
-// --- A0: i18n — 537 keys (three new round-35 keys + 1 round-35.3.1 key: syncBranchMissing, syncLastCheck, syncLastSync), identical sets ---
+// --- A0: i18n — 536 keys (three new round-35 keys: syncBranchMissing, syncLastCheck, syncLastSync), identical sets ---
 {
   const en = Object.keys(STR.en); const ar = Object.keys(STR.ar);
   const missing = en.filter((k) => !STR.ar[k]); const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets (3 new round-35 keys)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets (3 new round-35 keys)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
   check('I1 i18n: conflictStale present in EN+AR, non-empty', typeof STR.en.conflictStale === 'string' && STR.en.conflictStale.length > 0 && typeof STR.ar.conflictStale === 'string' && STR.ar.conflictStale.length > 0, `${STR.en.conflictStale} / ${STR.ar.conflictStale}`);
   check('I1 i18n: the new Arabic string is Fusha (no dialect markers)', !/(دابا|دوكا)/.test(STR.ar.conflictStale), STR.ar.conflictStale);
 }

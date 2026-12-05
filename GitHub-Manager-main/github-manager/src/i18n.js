@@ -274,8 +274,6 @@ export const STR = {
     networkFailed: 'Network error — {request} (after {attempts} attempts). Check the connection and try again.',
     fileTooLarge: '{name} is too large for GitHub\'s API ({size}). GitHub refuses files over 35 MB through its API — push a file this large from a computer with git instead.',
     publishPartial: 'Published {done} of {total} files — {failed} failed (see below).',
-    // Round 35.3.1 — the active queue belongs to another GitHub account.
-    queueWrongAccount: 'This staged queue belongs to a different GitHub account. Sign in with that account to publish it.',
     partial: '{done} published · {failed} failed',
     retry: 'Retry',
     close: 'Close',
@@ -842,8 +840,6 @@ export const STR = {
     networkFailed: 'خطأ في الشبكة — {request} (بعد {attempts} محاولات). تحقق من الاتصال وحاول مرة أخرى.',
     fileTooLarge: 'الملف {name} كبير جداً على واجهة GitHub البرمجية ({size}). GitHub يرفض الملفات فوق 35 م.ب. عبر واجهته — ادفع ملفاً بهذا الحجم من حاسوب باستخدام git.',
     publishPartial: 'تم نشر {done} من أصل {total} ملفات — فشل {failed} (انظر أدناه).',
-    // Round 35.3.1 — the active queue belongs to another GitHub account.
-    queueWrongAccount: 'قائمة الرفع المرحلية هذه تخص حساب GitHub آخر. سجّل الدخول بذلك الحساب لنشرها.',
     partial: '{done} نُشر · {failed} فشل',
     retry: 'إعادة المحاولة',
     close: 'إغلاق',

@@ -195,19 +195,14 @@ const textFile = (name, text, status = 'new') => ({ name, target: name, status, 
   check('B1 403+Retry-After: retried and then succeeded', out === 'ok-after-rate-limit' && calls === 3, `out=${out} calls=${calls}`);
 }
 
-// ---------- B2: 403 WITHOUT Retry-After is transient ONCE (round 35.3) ----------
-// (Was: "fails immediately". GitHub's secondary limit can present as
-// a bare 403, and the docs say to wait at least a minute with no
-// other signal — so the first attempt retries with the 60s floor
-// (bare403FloorMs: 1 here, so the test stays fast); a repeat is the
-// permissions error, still code 'forbidden'.)
+// ---------- B2: 403 WITHOUT Retry-After fails immediately ----------
 {
   let calls = 0;
   let thrown = null;
   try {
-    await withRetry(async () => { calls += 1; throw Object.assign(new Error('GitHub refused (403)'), { status: 403, code: 'forbidden' }); }, { attempts: 3, baseDelayMs: 1, bare403FloorMs: 1 });
+    await withRetry(async () => { calls += 1; throw Object.assign(new Error('GitHub refused (403)'), { status: 403, code: 'forbidden' }); }, { attempts: 3, baseDelayMs: 1 });
   } catch (e) { thrown = e; }
-  check('B2 403 without Retry-After: retried ONCE, then reported as the permissions error', thrown?.code === 'forbidden' && calls === 2, `code=${thrown?.code} calls=${calls}`);
+  check('B2 403 without Retry-After: fails fast, zero retries', thrown?.code === 'forbidden' && calls === 1, `code=${thrown?.code} calls=${calls}`);
 }
 
 // ---------- B3: the wait honours Retry-After (not just the backoff) ----------
@@ -292,12 +287,12 @@ const textFile = (name, text, status = 'new') => ({ name, target: name, status, 
 
 // ---------- Version + i18n + package scripts + report header ----------
 {
-  check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+  check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
   const en = Object.keys(STR.en).sort();
   const ar = Object.keys(STR.ar).sort();
   const missing = en.filter((k) => !STR.ar[k]);
   const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets (no new keys)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets (no new keys)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
   const pkg = JSON.parse(readFileSync(`${PROJ}/package.json`, 'utf8'));
   check('P1 package.json: npm test runs the node suite', pkg.scripts?.test === 'node ../gh-verify/run-tests.mjs', `test=${pkg.scripts?.test}`);
   check('P2 package.json: npm run test:verify runs the Playwright suite', pkg.scripts?.['test:verify'] === 'node ../gh-verify/run-verify.mjs', `test:verify=${pkg.scripts?.['test:verify']}`);

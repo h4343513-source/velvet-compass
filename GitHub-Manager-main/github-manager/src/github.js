@@ -77,117 +77,6 @@ export function readRateLimitHeaders(res) {
   } catch { /* headers unreadable: keep the previous state */ }
 }
 
-// --- Round 35.3 — auth-session isolation + single write gate ---
-//
-// AUTH SESSION. Every login mints a fresh random session id (never
-// the token — a token value must never appear in a key, a log or an
-// error). In-flight GET deduplication and the last-response ETag map
-// are scoped to it, and a session change clears both plus the write
-// gate below: without this, a GET started under token A could still
-// be in flight when the user logs in with token B, and the dedup
-// map (keyed by method+path only) would hand B the promise of A's
-// request — B reading A's data (ChatGPT V35.2 review, issue 4 —
-// verified true in code; the only dedup caller is the per-row commit
-// read, RepoFiles.jsx). The window is narrow (the request must still
-// be in flight across the logout/login), but session isolation is not
-// negotiable. App.jsx mints the id on every real-mode login (enterApp)
-// and on logout (signOut).
-let authSessionId = null; // random per login; null before the first login
-export function getAuthSessionId() { return authSessionId; }
-export function newAuthSessionId() {
-  try {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  } catch { /* fall through to the Math.random fallback */ }
-  return `s-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`;
-}
-export function setAuthSessionId(id) {
-  if (id === authSessionId) return;
-  authSessionId = id || null;
-  // The old session's in-flight work belongs to the old token: drop
-  // it (a late resolution must never land in the new session) and
-  // release any write pause the old account's limit imposed.
-  inFlightGets.clear();
-  lastResponseEtagByPath.clear();
-  writeGateUntil = 0;
-  // Round 35.3.1 — wake every gate waiter at once: a wait that
-  // started under the old session must die here, not fire later.
-  signalGateChange();
-}
-
-// WRITE GATE. All WRITES (non-GET ghFetch calls) pass through this
-// one shared pause: when any write hits a rate limit, EVERY write
-// path waits until the pause ends instead of each request retrying
-// on its own and re-hitting the limit. Reads never set the gate and
-// never wait on it: the SyncEngine already owns the read-side pause,
-// and a read hitting a limit must not stall an unrelated write (the
-// engine's 20-minute Reset test would otherwise freeze publishes
-// for 20 minutes). Blob concurrency stays 5 and no 1s gap is added
-// — the speed rule stands; the gate only ever WAITS when GitHub has
-// already told us to wait. The wait is capped at RETRY_AFTER_MAX_MS
-// (1h), the same cap withRetry uses; a Reset is honoured in full
-// below that cap (round 33's rule).
-let writeGateUntil = 0;
-// Round 35.3.1 — gate waiters, woken on a session change. A plain
-// setTimeout sleep cannot be cancelled: a write that started under
-// the old token could fire AFTER logout (ChatGPT V35.3 review,
-// reproduced: sent ~1.034s after logout with the old token).
-// Every waiter registers a wake function here; setAuthSessionId
-// calls signalGateChange(), which resolves all of them at once so
-// the loop below re-checks the session immediately.
-let gateWaiters = [];
-function signalGateChange() {
-  const rs = gateWaiters; gateWaiters = [];
-  for (const r of rs) r();
-}
-export function sessionChangedError() {
-  return Object.assign(new Error('Write cancelled: the account changed while waiting to send.'), { code: 'session_changed', status: 0 });
-}
-function noteWriteRateLimit(e) {
-  if (!e) return;
-  const isLimit = e.status === 429
-    || (e.status === 403 && (e.retryAfterMs || 0) > 0)
-    || (e.status === 403 && e.rateLimitRemaining === 0 && (e.rateLimitResetMs || 0) > 0);
-  if (!isLimit) return;
-  const wait = Math.min(Math.max(e.retryAfterMs || 0, e.rateLimitResetMs || 0), RETRY_AFTER_MAX_MS);
-  if (wait > 0) writeGateUntil = Math.max(writeGateUntil, Date.now() + wait);
-}
-export function getWriteGateState() {
-  const ms = Math.max(0, writeGateUntil - Date.now());
-  return { paused: ms > 0, pausedMs: ms, pausedUntil: writeGateUntil || null };
-}
-async function awaitWriteGate() {
-  // Round 35.3.1 — the wait is a LOOP, bound to the session that
-  // started it. The old code computed `ms` once and slept once, and
-  // never re-read the gate: a second write extending the pause
-  // (noteWriteRateLimit takes the max) left the first waiter waking
-  // early and firing while the pause was still live (ChatGPT V35.3
-  // review, reproduced: sent at 1.059s with 2.192s of gate
-  // remaining). And the plain sleep could not be cancelled, so a
-  // write started under the old token fired after logout. Now every
-  // wake re-reads writeGateUntil AND re-checks the session: an
-  // extension delays the waiter for the full new pause, and a
-  // session change wakes the wait at once and throws
-  // session_changed — the write never fires under the old token.
-  // withRetry does NOT retry session_changed (isTransientError: no
-  // status, not a timeout), so the publish aborts with its files
-  // still staged.
-  const sessionAtEntry = authSessionId;
-  for (;;) {
-    if (authSessionId !== sessionAtEntry) throw sessionChangedError();
-    const ms = writeGateUntil - Date.now();
-    if (ms <= 0) return;
-    await new Promise((resolve) => {
-      let wake = null;
-      const timer = setTimeout(() => {
-        gateWaiters = gateWaiters.filter((w) => w !== wake);
-        resolve();
-      }, ms);
-      wake = () => { clearTimeout(timer); resolve(); };
-      gateWaiters.push(wake);
-    });
-  }
-}
-
 // ETag of the most recent ghFetch response (ok or error). A conditional
 // GET needs it back on a 200 (the fresh etag) and on a 304 (the etag
 // the server confirmed). Stored PER PATH, not in one global: the
@@ -200,16 +89,8 @@ async function awaitWriteGate() {
 // the ETag, and other fetches' continuations run in that window.
 // Same-path concurrent reads share one entry; the engine is the only
 // conditional-GET caller and polls one at a time.
-// Round 35.3 — the map is ALSO scoped to the auth session (see the
-// session block above): an ETag is only a validator, and a 304
-// reuses only data the app already holds for that repo+branch —
-// which logout wipes (repoCache lists/etags/meta are cleared on
-// signOut) — so the validator alone cannot leak data; scoping the
-// in-memory map as well costs nothing and removes even the
-// validator from a new session's first check.
 const lastResponseEtagByPath = new Map();
-const etagKey = (path) => `${authSessionId || 'none'}:${path}`;
-export function lastResponseEtag(path) { return (path != null ? lastResponseEtagByPath.get(etagKey(path)) : undefined) ?? null; }
+export function lastResponseEtag(path) { return (path != null ? lastResponseEtagByPath.get(path) : undefined) ?? null; }
 
 // Conditional GET (ETag / 304). ghFetch treats any non-ok status as an
 // error, so 304 needs its own path: this sends If-None-Match when an
@@ -220,11 +101,11 @@ export function lastResponseEtag(path) { return (path != null ? lastResponseEtag
 // IndexedDB (repoCache.js), never in the browser HTTP cache — every
 // request still sends cache: 'no-store', so this cannot re-introduce
 // the round-30 stale-cache bug.
-export async function ghFetchConditional(token, path, { etag = null, timeoutMs = REQUEST_TIMEOUT_MS, signal = null } = {}) {
+export async function ghFetchConditional(token, path, { etag = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const headers = {};
   if (etag) headers['If-None-Match'] = etag;
   try {
-    const data = await ghFetch(token, path, { headers, timeoutMs, signal });
+    const data = await ghFetch(token, path, { headers, timeoutMs });
     return { status: 200, etag: lastResponseEtag(path), data };
   } catch (e) {
     if (e?.status === 304) return { status: 304, etag: e.etag || etag, data: null };
@@ -237,14 +118,11 @@ export async function ghFetchConditional(token, path, { etag = null, timeoutMs =
 // one network request serves both callers. GETs only — writes are
 // never deduped. The entry is cleared on settle, so a later call
 // re-fetches (no caching: freshness still comes from the network).
-// Round 35.3 — the key is scoped to the auth session (see the
-// session block above): the same path under a new login is a
-// different request, never the old session's in-flight promise.
 const inFlightGets = new Map();
 export function ghFetchDedup(token, path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   if (method !== 'GET') return ghFetch(token, path, options);
-  const key = `${authSessionId || 'none'}:${method} ${path}`;
+  const key = `${method} ${path}`;
   const existing = inFlightGets.get(key);
   if (existing) return existing;
   const p = ghFetch(token, path, options).finally(() => { if (inFlightGets.get(key) === p) inFlightGets.delete(key); });
@@ -282,10 +160,6 @@ export function queueGithubRequest(fn, priority = GH_PRIORITY_HIGH) {
 
 export async function ghFetch(token, path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-  // Round 35.3 — the single write scheduler: a write never starts
-  // while the shared pause gate is closed (see the gate block
-  // above). Reads never wait here.
-  if (method !== 'GET') await awaitWriteGate();
   // Round 30 — NEVER let the browser cache a GitHub state read.
   // GitHub answers GET /git/ref/... with `Cache-Control: public,
   // max-age=60, s-maxage=60`, so fetch()'s default cache mode can
@@ -310,21 +184,9 @@ export async function ghFetch(token, path, options = {}) {
   // POSTs scale with payload size — see timeoutForBytes below); the
   // default covers every small request. `timeoutMs` is stripped before
   // the options reach fetch (fetch would ignore it, but it is ours).
-  const { timeoutMs = REQUEST_TIMEOUT_MS, cache = 'no-store', signal: externalSignal, ...fetchOptions } = options;
+  const { timeoutMs = REQUEST_TIMEOUT_MS, cache = 'no-store', ...fetchOptions } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  // Round 35.3 — an external abort (the SyncEngine aborts a stale
-  // generation's HEAD check on a branch switch) aborts this request
-  // too, without waiting out its timeout. Wired manually (not
-  // AbortSignal.any) so older webviews behave the same.
-  let onExternalAbort = null;
-  if (externalSignal) {
-    if (externalSignal.aborted) controller.abort();
-    else {
-      onExternalAbort = () => controller.abort();
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-  }
   let res;
   try {
     res = await fetch(API + path, {
@@ -340,12 +202,11 @@ export async function ghFetch(token, path, options = {}) {
     throw e;
   } finally {
     clearTimeout(timer);
-    if (externalSignal && onExternalAbort) externalSignal.removeEventListener('abort', onExternalAbort);
   }
   // Round 33: every response carries the rate-limit headers and the
   // response ETag (needed by the conditional GET on both 200 and 304).
   readRateLimitHeaders(res);
-  lastResponseEtagByPath.set(etagKey(path), res.headers?.get?.('ETag') || null);
+  lastResponseEtagByPath.set(path, res.headers?.get?.('ETag') || null);
   if (!res.ok) {
     // Errors are typed (status + code) AND plain-spoken: a bare
     // "HTTP 404" toast tells the user nothing, and a 404 on a
@@ -399,19 +260,12 @@ export async function ghFetch(token, path, options = {}) {
     // Round 33: the error also carries the response ETag (a 304's
     // confirmation) and the latest rate-limit state, so callers can
     // tell a primary-limit 403 (wait until Reset) from a scope 403.
-    const fail = (status, code, message) => {
-      const err = Object.assign(new Error(message), {
-        status, code, repo: repoName || undefined, retryAfterMs,
-        etag: res.headers?.get?.('ETag') || null,
-        rateLimitRemaining: rateLimitState.remaining,
-        rateLimitResetMs: rateLimitState.resetAt == null ? 0 : Math.max(0, rateLimitState.resetAt - Date.now()),
-      });
-      // Round 35.3 — a rate limit on a WRITE pauses every write path
-      // at once (the shared gate above). Reads never set it (see the
-      // gate block: a read's limit must not freeze publishes).
-      if (method !== 'GET') noteWriteRateLimit(err);
-      return err;
-    };
+    const fail = (status, code, message) => Object.assign(new Error(message), {
+      status, code, repo: repoName || undefined, retryAfterMs,
+      etag: res.headers?.get?.('ETag') || null,
+      rateLimitRemaining: rateLimitState.remaining,
+      rateLimitResetMs: rateLimitState.resetAt == null ? 0 : Math.max(0, rateLimitState.resetAt - Date.now()),
+    });
     if (res.status === 401) throw fail(401, 'token_expired', `Your saved token has expired or is invalid (401). Log out and log in again with a fresh token. (${path})`);
     if (res.status === 403) throw fail(403, 'forbidden', `GitHub refused (403) — missing repo scope or rate limit — ${path}.`);
     if (res.status === 409) throw fail(409, 'conflict', `HTTP 409 — conflict: the file already exists with different content or the branch is out of date. Refresh and try again. (${path})`);
@@ -505,19 +359,7 @@ export function isAuthOrAccessError(e) {
 // exception: a 403 that carries a Retry-After header IS transient —
 // GitHub's secondary rate limit, which says to wait and retry —
 // while a 403 without one stays final `forbidden` (missing scope).
-// Round 35.3 exception: a BARE 403 (no Retry-After, Remaining > 0 /
-// unknown) is transient ONCE — the first attempt only. GitHub's
-// secondary limit can present exactly this way, and the docs say to
-// wait at least a minute when there are no other signals. If the
-// retry 403s bare again, it really is a scope denial — final
-// `forbidden`. `attempt` is withRetry's 1-based attempt number
-// (default 1: a direct isTransientError(e) call still grants the
-// one chance); safeUpdateRef passes 2, because the error already
-// had its chance inside moveRef's withRetry.
-export function isBare403(e) {
-  return !!e && e.status === 403 && !(e.retryAfterMs > 0) && e.rateLimitRemaining !== 0;
-}
-export function isTransientError(e, attempt = 1) {
+export function isTransientError(e) {
   if (!e) return false;
   if (e instanceof TypeError) return true; // fetch threw: network failure
   // Round 25: a request timeout is a network failure too — the
@@ -533,8 +375,6 @@ export function isTransientError(e, attempt = 1) {
   // reset epoch is on the error) — transient, wait until Reset. A 403
   // with Remaining > 0 and no Retry-After is still a scope denial.
   if (e?.status === 403 && e?.rateLimitRemaining === 0 && (e?.rateLimitResetMs || 0) > 0) return true;
-  // Round 35.3: a bare 403 is transient on the FIRST attempt only.
-  if (isBare403(e) && attempt <= 1) return true;
   const s = e.status;
   return s === 429 || (typeof s === 'number' && s >= 500);
 }
@@ -550,7 +390,7 @@ const retrySleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // batch. On the final failure the error carries .request (the
 // fingerprint above), .attempts (how many tries were used) and, for
 // transient failures, code 'network_error' so the UI can localise it.
-export async function withRetry(fn, { attempts = RETRY_ATTEMPTS, baseDelayMs = RETRY_BASE_DELAY_MS, request = '', bare403FloorMs = BARE_403_FLOOR_MS } = {}) {
+export async function withRetry(fn, { attempts = RETRY_ATTEMPTS, baseDelayMs = RETRY_BASE_DELAY_MS, request = '' } = {}) {
   let last;
   let used = 0;
   for (let i = 1; i <= attempts; i++) {
@@ -559,7 +399,7 @@ export async function withRetry(fn, { attempts = RETRY_ATTEMPTS, baseDelayMs = R
       return await fn();
     } catch (e) {
       last = e;
-      if (!isTransientError(e, i) || i === attempts) break;
+      if (!isTransientError(e) || i === attempts) break;
       // Round 25: honour GitHub's Retry-After when it says to wait
       // longer than our own backoff (rate limit). Capped at
       // RETRY_AFTER_MAX_MS so a wild header cannot stall the app.
@@ -569,11 +409,8 @@ export async function withRetry(fn, { attempts = RETRY_ATTEMPTS, baseDelayMs = R
       // reset epoch is authoritative, and waiting only part of it just
       // earns another 403. The 300s cap therefore bounds Retry-After
       // only, never the Reset.
-      // Round 35.3: a bare 403's first retry waits the 60s floor
-      // (GitHub's docs: wait at least a minute with no other signal).
       const retryAfterWait = Math.min(RETRY_AFTER_MAX_MS, Math.max(baseDelayMs * 2 ** (i - 1), e.retryAfterMs || 0));
-      const bare403Wait = (isBare403(e) && i === 1) ? bare403FloorMs : 0;
-      const wait = Math.max(retryAfterWait, e.rateLimitResetMs || 0, bare403Wait);
+      const wait = Math.max(retryAfterWait, e.rateLimitResetMs || 0);
       await retrySleep(wait);
     }
   }
@@ -1119,10 +956,7 @@ export async function safeUpdateRef({ token, repo, branch, sha, oldHead, moveRef
     if (report) report('updating');
     await moveRef(sha);
   } catch (e) {
-    // Round 35.3: the error already had its one bare-403 chance
-    // inside moveRef's withRetry — at this level (attempt 2+) a bare
-    // 403 is final, while 429/5xx/403+Retry-After stay transient.
-    if (!isTransientError(e, 2)) throw e;
+    if (!isTransientError(e)) throw e;
     const current = await readHead();
     if (current === sha) return { ok: true, head: sha };
     if (current !== oldHead) {
@@ -1741,13 +1575,6 @@ export const BODY_TIMEOUT_MAX_MS = 600000;
 // for days still caps here, so one retry can never stall the app
 // longer than this.
 export const RETRY_AFTER_MAX_MS = 3600000; // never wait out a rate limit longer than this per retry
-// Round 35.3 — bare-403 floor: a 403 with no Retry-After and no
-// Remaining-0 signal is treated as a possible secondary limit ONCE,
-// waiting at least this long before the one retry (GitHub's docs
-// say to wait at least a minute with no other signal). withRetry
-// accepts a bare403FloorMs override so tests can pass a few ms;
-// production callers never pass it.
-export const BARE_403_FLOOR_MS = 60_000;
 export function timeoutForBytes(bytes) {
   const mb = Math.ceil((bytes || 0) / (1024 * 1024));
   return Math.min(BODY_TIMEOUT_MAX_MS, BODY_TIMEOUT_BASE_MS + mb * BODY_TIMEOUT_PER_MB_MS);

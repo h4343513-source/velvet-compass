@@ -466,8 +466,6 @@ const STR = (await import('../github-manager/src/i18n.js')).STR.en;
   await page.waitForSelector('.repo-card', { timeout: 15000 });
   // Seed the SyncEngine cache (the 'ghm-sync' DB, 'lists' store) with a
   // STALE list, as if the user had opened this repo before.
-  // Round 35.3.1: cache keys are owner-scoped — the stored key is
-  // `lists:u<ownerId>:<repo>@<branch>:<path>` (mock user id is 1).
   await page.evaluate(() => new Promise((resolve, reject) => {
     const req = indexedDB.open('ghm-sync', 1);
     req.onupgradeneeded = () => {
@@ -477,7 +475,7 @@ const STR = (await import('../github-manager/src/i18n.js')).STR.en;
     };
     req.onsuccess = () => {
       const tx = req.result.transaction('lists', 'readwrite');
-      tx.objectStore('lists').put({ key: 'lists:u1:tester/test-azr-upload@main:', value: { entries: [{ name: 'cached-old.txt', path: 'cached-old.txt', type: 'file', size: 5 }], headSha: 'head-old', savedAt: Date.now(), schemaVersion: 1 } });
+      tx.objectStore('lists').put({ key: 'tester/test-azr-upload@main:', value: { entries: [{ name: 'cached-old.txt', path: 'cached-old.txt', type: 'file', size: 5 }], headSha: 'head-old', savedAt: Date.now(), schemaVersion: 1 } });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     };

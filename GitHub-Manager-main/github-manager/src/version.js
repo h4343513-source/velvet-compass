@@ -4,4 +4,4 @@
 // old operations ("تبقى صفحة نظيفة"). The staged queue (IndexedDB,
 // pendingStore.js) and the draft summary/description are NOT
 // version-gated and survive updates.
-export const APP_VERSION = '35.3.1';
+export const APP_VERSION = '35.2';

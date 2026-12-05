@@ -215,11 +215,7 @@ async function publish(mock, files, extra = {}) {
 {
   check('T11 transient: TypeError is transient', isTransientError(new TypeError('Failed to fetch')));
   check('T11 transient: 429/500/502 are transient', isTransientError({ status: 429 }) && isTransientError({ status: 500 }) && isTransientError({ status: 502 }));
-  check('T11 transient: 401/404/409 are final', !isTransientError({ status: 401 }) && !isTransientError({ status: 404 }) && !isTransientError({ status: 409 }));
-  // Round 35.3: a BARE 403 (no Retry-After, Remaining > 0) is
-  // transient ONCE (attempt 1) — GitHub's secondary limit can
-  // present exactly this way — then final from attempt 2.
-  check('T11 transient (round 35.3): a bare 403 is transient once, then final', isTransientError({ status: 403 }) === true && isTransientError({ status: 403 }, 2) === false);
+  check('T11 transient: 401/403/404/409 are final', !isTransientError({ status: 401 }) && !isTransientError({ status: 403 }) && !isTransientError({ status: 404 }) && !isTransientError({ status: 409 }));
   let calls = 0;
   try { await withRetry(async () => { calls += 1; throw Object.assign(new Error('nope'), { status: 401 }); }, { baseDelayMs: 1 }); } catch { /* expected */ }
   check('T11 withRetry: 401 tried exactly once', calls === 1, `calls=${calls}`);

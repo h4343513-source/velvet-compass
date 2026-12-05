@@ -32,11 +32,11 @@ let passes = 0; let failures = 0;
 function check(name, ok, detail = '') { if (ok) { passes += 1; console.log(`PASS ${name}`); } else { failures += 1; console.log(`FAIL ${name}${detail ? ` — ${detail}` : ''}`); } }
 
 // --- A0: version + i18n (no new keys this round) ----------------------
-check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
 {
   const en = Object.keys(STR.en); const ar = Object.keys(STR.ar);
   const missing = en.filter((k) => !STR.ar[k]); const extra = ar.filter((k) => !STR.en[k]);
-  check('A0 i18n: 537 keys EN+AR, identical sets (+1 new key in 35.3.1: queueWrongAccount)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('A0 i18n: 536 keys EN+AR, identical sets (no new keys in 35.2)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 // --- X: the pending-head gate ------------------------------------------

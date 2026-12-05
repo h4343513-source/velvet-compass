@@ -441,12 +441,12 @@ const delOpts = (paths) => ({ mode: 'real', token: 'test-token', repo: REPO, bra
 
 // ---------- Version + i18n ----------
 {
-  check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+  check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
   const en = Object.keys(STR.en).sort();
   const ar = Object.keys(STR.ar).sort();
   const missing = en.filter((k) => !STR.ar[k]);
   const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 console.log(`\nTEST23: ${pass} PASS, ${fail} FAIL`);

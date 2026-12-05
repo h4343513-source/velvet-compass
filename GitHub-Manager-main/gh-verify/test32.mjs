@@ -48,7 +48,7 @@
 //      (sanity: the mock serves lists).
 //  (B4) listContents 401 carries status 401 + code 'token_expired'
 //      (the honest-error path contract — never navigated away from).
-//  (I1) i18n: 537 keys EN+AR, identical sets, folderGone present in
+//  (I1) i18n: 536 keys EN+AR, identical sets, folderGone present in
 //      both with a '{name}' placeholder.
 // Run: node gh-verify/test32.mjs
 import { readFileSync } from 'node:fs';
@@ -110,7 +110,7 @@ class MockContents {
   }
 }
 
-check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
 
 // --- A1: parentDirPath ---
 check('A1 parentDirPath: a/b/c -> a/b', parentDirPath('a/b/c') === 'a/b', parentDirPath('a/b/c'));
@@ -143,11 +143,11 @@ check('A1 parentDirPath: null/undefined -> empty', parentDirPath(null) === '' &&
   check('B4 listContents 401: status 401 + code token_expired (honest-error path, never navigated away)', e3?.status === 401 && e3?.code === 'token_expired', `status=${e3?.status} code=${e3?.code}`);
 }
 
-// --- I1: i18n parity (537 keys: 512 + 20 round-33 keys + 1 round-34 key + 1 round-35.3.1 key (queueWrongAccount)) ---
+// --- I1: i18n parity (536 keys: 512 + 20 round-33 keys + 1 round-34 key) ---
 {
   const en = Object.keys(STR.en); const ar = Object.keys(STR.ar);
   const missing = en.filter((k) => !STR.ar[k]); const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets (20 new round-33 keys)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets (20 new round-33 keys)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
   check('I1 i18n: folderGone exists in both languages with a {name} placeholder', typeof STR.en.folderGone === 'string' && STR.en.folderGone.includes('{name}') && typeof STR.ar.folderGone === 'string' && STR.ar.folderGone.includes('{name}'), `en=${STR.en.folderGone} ar=${STR.ar.folderGone}`);
   check('I1 i18n: folderGone renders with the folder name substituted', STR.en.folderGone.replace('{name}', 'old') === 'The folder "old" no longer exists.' && STR.ar.folderGone.replace('{name}', 'old') === 'المجلد "old" غير موجود.');
 }

@@ -30,7 +30,7 @@ function check(name, ok, detail = '') { if (ok) { passes += 1; console.log(`PASS
 function ok(status, body, headers = {}) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } }); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
 
 // --- A8: no hardcoded home-dir literal anywhere in the suite ---
 // (The literal itself must not appear in this file, so it is built
@@ -437,13 +437,11 @@ const txt = (target, text, status = 'new', sha) => ({ target, text, status, ...(
   }, { attempts: 3, baseDelayMs: 1, request: 'GET /repos/x' });
   const waited = Date.now() - t0;
   check('A6 rate limit: withRetry waits until Reset (full duration, not truncated) then succeeds', retried === 'second-try-ok' && attempts === 2 && waited >= 900, `waited=${waited}ms attempts=${attempts}`);
-  // Round 35.3: a 403 with Remaining > 0 and no Retry-After is a
-  // BARE 403 — transient ONCE (first attempt), then final. The error
-  // itself still carries code 'forbidden' (it is only RETRIED once).
+  // A 403 with Remaining > 0 and no Retry-After is still final.
   globalThis.fetch = async () => ok(403, { message: 'Forbidden' }, { 'X-RateLimit-Remaining': '4999' });
   let err403b = null;
   try { await ghFetch(T, `/repos/${REPO}`); } catch (e) { err403b = e; }
-  check('A6 rate limit: 403 with Remaining > 0 and no Retry-After is transient ONCE, then final (scope denial)', isTransientError(err403b) === true && isTransientError(err403b, 2) === false, `code=${err403b?.code}`);
+  check('A6 rate limit: 403 with Remaining > 0 and no Retry-After stays FINAL (scope denial)', isTransientError(err403b) === false, `code=${err403b?.code}`);
   // (c) In-flight dedup: two concurrent identical GETs -> ONE request.
   let netGets = 0;
   globalThis.fetch = async (url) => {
@@ -643,11 +641,11 @@ const txt = (target, text, status = 'new', sha) => ({ target, text, status, ...(
   }
 }
 
-// --- I1: i18n parity (537 keys: 512 + 20 round-33 keys + 1 round-34 key + 1 round-35.3.1 key (queueWrongAccount)) ---
+// --- I1: i18n parity (536 keys: 512 + 20 round-33 keys + 1 round-34 key) ---
 {
   const en = Object.keys(STR.en); const ar = Object.keys(STR.ar);
   const missing = en.filter((k) => !STR.ar[k]); const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets (20 new round-33 keys)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets (20 new round-33 keys)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
   const NEW = ['conflictTitle', 'conflictExplain', 'conflictChanged', 'conflictExists', 'conflictGone', 'useRemote', 'overwriteAnyway', 'deleteConflictTitle', 'deleteConflictExplain', 'deleteAnyway', 'conflictStale', 'syncChecking', 'syncUpdated', 'syncNewUpdate', 'syncOffline', 'syncRateLimited', 'syncError', 'offlineSaved', 'newerVersionAvailable', 'keepEditing', 'reloadFile'];
   check('I1 i18n: all 21 round-33+34 keys present in EN+AR, non-empty', NEW.every((k) => typeof STR.en[k] === 'string' && STR.en[k].length > 0 && typeof STR.ar[k] === 'string' && STR.ar[k].length > 0), NEW.filter((k) => !STR.en[k] || !STR.ar[k]).join(','));
   check('I1 i18n: Arabic sync strings are Fusha (no dialect markers)', !/(دابا|دوكا)/.test(STR.ar.syncChecking + STR.ar.syncUpdated + STR.ar.offlineSaved), STR.ar.syncChecking);

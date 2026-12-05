@@ -94,14 +94,6 @@ export function createSyncEngine({ token, onStatus, onExternalChange }) {
   // enough — setTarget can swap the target under a running check.
   let generation = 0;
   let checkQueued = false; // setTarget happened while a check was in flight
-  // Round 35.3 — per-generation AbortController: setTarget/stop
-  // abort the previous generation's controller, so a branch switch
-  // kills the stale in-flight HEAD check immediately instead of
-  // letting it wait out its timeout (its alive() guard would drop
-  // the result anyway — the abort just stops the wait). The signal
-  // travels check() → ghFetchConditional → ghFetch (combined with
-  // the internal timeout controller there).
-  let genController = null;
   // Round 35 — HYDRATION GATE. setTarget awaits the IndexedDB meta
   // load; while that load is in flight for the CURRENT generation
   // (hydratingGen === generation) check() sends NO request. The gate
@@ -173,7 +165,6 @@ export function createSyncEngine({ token, onStatus, onExternalChange }) {
     if (isHydrating()) return;
     const gen = generation;
     const myTarget = { ...target };
-    const myController = genController; // this check's own generation — its abort means the target moved under it
     inFlight = true;
     emitStatus('checking');
     try {
@@ -184,7 +175,7 @@ export function createSyncEngine({ token, onStatus, onExternalChange }) {
       lastCheckAt = t0; // the ref GET is issued now
       let res;
       try {
-        res = await ghFetchConditional(token, url, { etag: stored?.etag || null, signal: myController?.signal || null });
+        res = await ghFetchConditional(token, url, { etag: stored?.etag || null });
       } finally {
         latencyMs = Date.now() - t0;
       }
@@ -370,12 +361,6 @@ export function createSyncEngine({ token, onStatus, onExternalChange }) {
     async setTarget(repo, branch, path) {
       generation += 1;
       const gen = generation;
-      // Round 35.3: abort the previous generation's in-flight HEAD
-      // check now — the branch/repo moved, and waiting out its
-      // timeout only delays the new target's check (its alive()
-      // guard drops the stale result anyway).
-      if (genController) genController.abort();
-      genController = new AbortController();
       if (inFlight) checkQueued = true;
       target = { repo, branch, path: path || '' };
       clearExpected();
@@ -423,9 +408,6 @@ export function createSyncEngine({ token, onStatus, onExternalChange }) {
       hydratingGen = 0;
       clearExpected();
       branchMissing = false;
-      // Round 35.3: abort the in-flight HEAD check too (its alive()
-      // guard already drops the result; the abort stops the wait).
-      if (genController) genController.abort();
       if (timer) { clearInterval(timer); timer = null; }
       if (rateLimitTimer) { clearTimeout(rateLimitTimer); rateLimitTimer = null; }
       pausedUntil = 0;

@@ -319,13 +319,11 @@ async function waitForFile(page, name, timeoutMs = 15000) {
   return false;
 }
 async function readSyncMeta(page, repo, branch) {
-  // Round 35.3.1: cache keys are owner-scoped — the stored key is
-  // `meta:u<ownerId>:<repo>@<branch>` (mock user id is 1).
   return page.evaluate(({ repo, branch }) => new Promise((resolve, reject) => {
     const req = indexedDB.open('ghm-sync');
     req.onsuccess = () => {
       const tx = req.result.transaction('meta', 'readonly');
-      const get = tx.objectStore('meta').get(`meta:u1:${repo}@${branch}`);
+      const get = tx.objectStore('meta').get(`${repo}@${branch}`);
       get.onsuccess = () => resolve(get.result?.value || null);
       get.onerror = () => reject(get.error);
     };

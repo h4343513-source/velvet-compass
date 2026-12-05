@@ -268,7 +268,7 @@ const fakeStorage = (initial = {}) => {
 const oldJob = { title: 'Add files via upload', status: 'done', lines: [{ name: 'old.txt', ok: true }] };
 
 {
-  check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+  check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
   // A1: stored jobs from an OLDER version → activity renders empty.
   const st = fakeStorage({ [UC_STATE_KEY]: JSON.stringify({ v: '20', summary: 'my draft', desc: 'notes', jobs: [oldJob] }) });
   const loaded = loadUcState(st);
@@ -306,7 +306,7 @@ const oldJob = { title: 'Add files via upload', status: 'done', lines: [{ name: 
   const ar = Object.keys(STR.ar).sort();
   const missing = en.filter((k) => !STR.ar[k]);
   const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 console.log(`\nTEST21: ${pass} PASS, ${fail} FAIL`);

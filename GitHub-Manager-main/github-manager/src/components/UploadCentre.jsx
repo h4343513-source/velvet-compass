@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { STR } from '../i18n';
 import { classifyPending, errorText, formatSize, isAuthOrAccessError, pendingFingerprint, publishFilesBulk, stagedBlobSha } from '../github';
-import { queueKey, queueVisibleTo } from '../pendingStore';
+import { queueKey } from '../pendingStore';
 import { Icon } from '../icons';
 
 // Upload Centre — REVIEW ONLY. There are no + / create buttons inside it.
@@ -37,7 +37,7 @@ import { Icon } from '../icons';
 import { loadUcState, saveUcState } from '../ucState';
 export default function UploadCentre({
   lang, mode, token, repo, basePath, queues, activeQueueKey, onSelectQueue,
-  setQueueFiles, setQueues, demoTree, onPublishDone, toast, branch, user,
+  setQueueFiles, setQueues, demoTree, onPublishDone, toast, branch,
 }) {
   const t = STR[lang];
   // Round 31: the branch this review publishes to. It arrives as a
@@ -147,15 +147,6 @@ export default function UploadCentre({
   // skips the SHA check for exactly those paths.
   const confirmPublish = async (force = []) => {
     if (!compared || !repo) return;
-    // Round 35.3.1 — defense in depth: the centre only ever
-    // receives the current user's queues (App.jsx filters them), but
-    // refuse outright if the active queue is not this account's —
-    // publishing another account's staged files with this session's
-    // token must never happen silently. Zero writes.
-    if (activeQueue && !queueVisibleTo(activeQueue, user)) {
-      toast(t.queueWrongAccount || 'This staged queue belongs to a different GitHub account.');
-      return;
-    }
     // Round 35 (ask-before-attempt): a row ALREADY flagged stale must
     // be asked about BEFORE any publish is attempted — the round-34
     // live test-3 caveat was that the conflict choice appeared only

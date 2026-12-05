@@ -263,12 +263,12 @@ const BIG_BIN = Buffer.alloc(64, 0xff).toString('base64'); // invalid UTF-8 -> b
   check('S1 rebuild: the old "recreate the SAME tree" instruction is gone as an instruction', !src.includes('recreate the SAME tree as a new commit on the new HEAD, and'), 'old instruction gone');
   check('S1 empty-tree: mode-map fetch catches the 404 as an empty map', src.includes('if (e?.status === 404) tree = null;'), '404 catch present');
   check('S1 empty-tree: truncated guard tolerates a null tree', src.includes('if (tree && !tree.truncated)'), 'null-tolerant guard present');
-  check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+  check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
   const en = Object.keys(STR.en).sort();
   const ar = Object.keys(STR.ar).sort();
   const missing = en.filter((k) => !STR.ar[k]);
   const extra = ar.filter((k) => !STR.en[k]);
-  check('I1 i18n: 537 keys EN+AR, identical sets (no new keys in round 28)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('I1 i18n: 536 keys EN+AR, identical sets (no new keys in round 28)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 console.log(`\nTEST28: ${pass} PASS, ${fail} FAIL`);

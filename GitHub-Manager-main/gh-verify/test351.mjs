@@ -50,11 +50,11 @@ async function until(fn, tries = 60, ms = 50) {
 const gitSha = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0${text}`).digest('hex');
 
 // --- A0: version + i18n (no new keys this round) ----------------------
-check('A0 version: APP_VERSION is bumped for round 35.3.1', APP_VERSION === '35.3.1', `v=${APP_VERSION}`);
+check('A0 version: APP_VERSION is bumped for round 35.2', APP_VERSION === '35.2', `v=${APP_VERSION}`);
 {
   const en = Object.keys(STR.en); const ar = Object.keys(STR.ar);
   const missing = en.filter((k) => !STR.ar[k]); const extra = ar.filter((k) => !STR.en[k]);
-  check('A0 i18n: 537 keys EN+AR, identical sets (+1 new key in 35.3.1: queueWrongAccount)', en.length === 537 && ar.length === 537 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
+  check('A0 i18n: 536 keys EN+AR, identical sets (no new keys in 35.1)', en.length === 536 && ar.length === 536 && missing.length === 0 && extra.length === 0, `en=${en.length} ar=${ar.length} missing=${missing.join(',')} extra=${extra.join(',')}`);
 }
 
 // --- L1: a 304 with a pending head must NOT move lastSyncAt ----------

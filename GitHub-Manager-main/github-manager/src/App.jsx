@@ -4,7 +4,6 @@ import { DEMO_REPOS, DEMO_USER, demoTree } from './demo';
 import {
   deleteRepo, errorText, extractZip, getUser, insertIntoDemo,
   listRepos, patchVisibility, putFile, readUploadFile, getRepo,
-  setAuthSessionId, newAuthSessionId, getAuthSessionId,
 } from './github';
 import Repos from './components/Repos';
 import RepoFiles from './components/RepoFiles';
@@ -19,9 +18,8 @@ import UploadForm from './components/UploadForm';
 import RepoSettings from './components/RepoSettings';
 import { BottomSheet } from './components/Sheets';
 import { Icon } from './icons';
-import { loadQueues, saveQueues, queueKey, visibleQueues } from './pendingStore';
+import { loadQueues, saveQueues, queueKey } from './pendingStore';
 import { createSyncEngine } from './sync/SyncEngine';
-import { clearSyncCache, setCacheOwnerId } from './storage/repoCache';
 
 const PREFS_KEY = 'ghm.prefs.v1';
 const AUTH_KEY = 'ghm.auth.v1';
@@ -153,27 +151,13 @@ export default function App() {
   const [queues, setQueues] = useState([]);
   const [activeQueueKey, setActiveQueueKey] = useState(null);
   const [pendingLoaded, setPendingLoaded] = useState(false);
-  // Round 35.3.1 — the queues the CURRENT account may see. The
-  // stored state keeps EVERY account's queues (they must survive
-  // logout/login so A gets them back on return), but the badge, the
-  // active queue (which drives the Upload Centre's repo context
-  // below) and the list handed to UploadCentre are the visible ones
-  // only — otherwise account B logging in would see A's badge count
-  // and open Upload against A's repo with B's token.
-  const visible = useMemo(() => visibleQueues(queues, user), [queues, user]);
-  const activeQueue = visible.find((q) => queueKey(q.dest) === activeQueueKey) || visible[0] || null;
-  const pendingCount = visible.reduce((n, q) => n + q.files.length, 0);
+  const activeQueue = queues.find((q) => queueKey(q.dest) === activeQueueKey) || queues[0] || null;
+  const pendingCount = queues.reduce((n, q) => n + q.files.length, 0);
   const [uploadCount, setUploadCount] = useState(0);
   const [sheet, setSheet] = useState(null); // clock | calendar | settings | add | createFolder
   const [toastMsg, setToastMsg] = useState('');
   const [now, setNow] = useState(new Date());
   const [telegramUser, setTelegramUser] = useState(null);
-  // Round 35.3 — the raw Telegram initData string, kept in a ref
-  // (never in state, never logged): it is sent as the
-  // X-Telegram-Init-Data header on the prefs/uploads calls so the
-  // server can verify the session and use the SIGNED user id
-  // (server.js requireTelegramSession). Empty outside Telegram.
-  const initDataRef = useRef(null);
   const [trees, setTrees] = useState(() => ({ 'aaa4444a44-beep/aaa4444a44-beep': demoTree() }));
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -267,18 +251,10 @@ export default function App() {
   }, [mode, token, repo?.full_name]);
 
   // Folder / branch navigation re-points the engine's target.
-  // Round 35.3: the engine watches repo+branch ONLY (the path is
-  // stored but never used by check()), so a folder navigation must
-  // NOT re-run setTarget — it bumped the generation, cleared the
-  // pending head and re-read the IndexedDB meta on EVERY folder
-  // open (ChatGPT V35.2 review — verified true in code). Branch
-  // changes still re-target (and abort the stale HEAD check via the
-  // per-generation AbortController). The mount effect above handles
-  // repo switches.
   useEffect(() => {
     if (syncRef.current && repo) syncRef.current.setTarget(repo.full_name, branch, repoPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branch]);
+  }, [repoPath, branch]);
 
   // Round 35: notifyLocalWrite is a pass-through — callers pass the
   // write's expected head SHA (or nothing for a plain check). The old
@@ -314,34 +290,14 @@ export default function App() {
   // event and the reload retries. Round 35: the stored object is
   // { repo, branch, head, generation }, so the confirmation is bound
   // to the target it was observed on.
-  // Round 35.3 — confirm SNAPSHOT (ChatGPT V35.2 review — verified
-  // true in code): the reload call sites pass the sync event they
-  // loaded for ({ repo, branch, head, generation }) through
-  // onSyncApplied(event); the confirm is AWAITED, and the pending
-  // ref/state is cleared ONLY when the engine accepts it (confirmApplied
-  // returns true) — and only for the matching event. The old code
-  // fired-and-forgot confirmApplied and cleared the ref immediately,
-  // so a reload for head A could confirm a newer head B. No event
-  // (older callers) falls back to the ref. A failed confirm leaves
-  // the pending head in place: the next poll re-fires the change
-  // and the reload retries, as before.
-  const confirmSyncApplied = useCallback(async (event) => {
-    const obj = (event && typeof event === 'object' && event.head) ? event : pendingSyncHeadRef.current;
-    if (!obj || !syncRef.current) return false;
-    let ok = false;
-    try { ok = await syncRef.current.confirmApplied(obj); } catch { ok = false; }
-    if (!ok) return false;
-    // Clear only the matching pending head — a newer one observed
-    // while this reload ran must survive.
-    if (pendingSyncHeadRef.current && pendingSyncHeadRef.current.head === obj.head
-      && pendingSyncHeadRef.current.repo === obj.repo && pendingSyncHeadRef.current.branch === obj.branch) {
-      pendingSyncHeadRef.current = null;
-      setPendingHead(null);
-    }
+  const confirmSyncApplied = useCallback(() => {
+    const obj = pendingSyncHeadRef.current;
+    if (obj && syncRef.current) syncRef.current.confirmApplied(obj);
+    pendingSyncHeadRef.current = null;
+    setPendingHead(null);
     // Round 35.1: the head is applied now — a dismissal recorded for
     // it is moot (the notice can never legitimately re-fire for it).
     acknowledgedRef.current = null;
-    return true;
   }, []);
 
   // ---- apply prefs to the document (pre-paint defaults are in prefs) ----
@@ -405,11 +361,6 @@ export default function App() {
     tg.expand();
     const initData = tg.initData;
     if (!initData) return;
-    // Round 35.3: keep the raw initData for the prefs/uploads calls
-    // below (X-Telegram-Init-Data header) — the server verifies the
-    // session and uses the SIGNED user id, ignoring any id in the
-    // URL/body. The string itself is never logged or stored.
-    initDataRef.current = initData;
     fetch('/api/telegram/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -419,7 +370,7 @@ export default function App() {
       .then((data) => {
         if (!data?.ok || !data.user) return;
         setTelegramUser(data.user);
-        return fetch(`/api/prefs/${data.user.id}`, { headers: initDataRef.current ? { 'X-Telegram-Init-Data': initDataRef.current } : {} }).then((r) => r.json()).then((p) => {
+        return fetch(`/api/prefs/${data.user.id}`).then((r) => r.json()).then((p) => {
           if (p?.prefs && !localStorage.getItem(PREFS_KEY)) {
             // Restore theme and accent ONLY. Language always starts in
             // English (required default on first entry and after logout);
@@ -438,14 +389,11 @@ export default function App() {
   }, []);
 
   // Persist prefs to the server (non-secret only) when a Telegram user is known.
-  // Round 35.3: the initData header lets the server verify the
-  // session and use the SIGNED user id (the URL id is ignored there).
-  // A failed/ignored call changes nothing — prefs stay local.
   useEffect(() => {
     if (!telegramUser) return;
     fetch(`/api/prefs/${telegramUser.id}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(initDataRef.current ? { 'X-Telegram-Init-Data': initDataRef.current } : {}) },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lang: prefs.lang, theme_mode: prefs.themeMode, accent: prefs.accent }),
     }).catch(() => {});
   }, [prefs, telegramUser]);
@@ -499,20 +447,6 @@ export default function App() {
     setMode(nextMode);
     setToken(nextToken);
     setUser(nextUser);
-    // Round 35.3 — a fresh auth session on every real-mode login:
-    // in-flight GET dedup and the in-memory ETag map are scoped to
-    // it, so a request started under the old token can never hand
-    // its result to the new login. (Never the token itself — the id
-    // is a random UUID.)
-    if (nextMode === 'real') {
-      setAuthSessionId(newAuthSessionId());
-      // Round 35.3.1 — the sync/file cache is scoped to this GitHub
-      // account from here on (repoCache owner id): the next login
-      // reads its own entries, never the previous account's.
-      setCacheOwnerId(nextUser?.id ?? null);
-    } else {
-      setCacheOwnerId(null);
-    }
     if (nextMode === 'demo') {
       setRepos(DEMO_REPOS);
       setReposLoaded(true);
@@ -525,19 +459,7 @@ export default function App() {
       // repo — the "Delete target not found: Scs-main/bot.py" review.
       // The repo AND the file are restored together, and only when the
       // repo is really in the account's list.
-      // Round 35.3.1 — stale-result guard (ChatGPT V35.3 review,
-      // §3a, verified true): this .then used to set the repo list
-      // unconditionally, so a listRepos started under token A and
-      // resolving AFTER logout/login as B overwrote B's list with
-      // A's. Capture the session at call time and drop the result
-      // when it no longer matches — the same capture-and-compare
-      // shape as the session-restore stillCurrent() guard above.
-      // (Clearing the dedup map on a session change does NOT do
-      // this: it only stops new requests joining the old promise;
-      // it neither cancels the fetch nor guards this .then.)
-      const sessionAtList = getAuthSessionId();
       listRepos(nextToken).then((list) => {
-        if (getAuthSessionId() !== sessionAtList) return; // stale: a newer login already replaced it
         setRepos(list); setReposLoaded(true);
         if (place?.repo) {
           const r = list.find((x) => x.full_name === place.repo);
@@ -550,7 +472,7 @@ export default function App() {
             }
           }
         }
-      }).catch((e) => { if (getAuthSessionId() === sessionAtList) toast(String(e.message || e)); });
+      }).catch((e) => toast(String(e.message || e)));
     }
     setScreen('app');
     if (nextMode === 'demo' && place?.repo) {
@@ -598,41 +520,20 @@ export default function App() {
     }
   };
 
-  const signOut = async () => {
+  const signOut = () => {
     // Logout deletes ONLY the token. Theme and accent survive, but the
     // language returns to English (the required default on first entry
     // and after logout/login); the user can switch to Arabic again.
     localStorage.removeItem(AUTH_KEY);
     try { sessionStorage.removeItem(PLACE_KEY); } catch { /* ignore */ }
-    // Round 35.3 — the old session ends here: mint a new session id
-    // (clears the in-flight GET dedup map, the in-memory ETag map
-    // and the write gate) and wipe the sync/file caches (cached repo
-    // lists, stored ETags, applied heads, seen SHAs) so the next
-    // login re-reads everything from GitHub. The STAGED UPLOAD
-    // QUEUES are deliberately KEPT (no setQueues([]) here): they are
-    // the user's unpublished work, and the old code wiped them on
-    // logout through the persist effect (setQueues([]) → saveQueues
-    // deletes the IndexedDB keys) — the user currently has a staged
-    // file awaiting her decision, and logout must not destroy it.
-    // The queues state survives in memory for this session; the
-    // persisted copy is untouched, so the next login restores them.
-    // Round 35.3.1 — the cache owner is cleared too, and the wipe is
-    // AWAITED (ChatGPT V35.3 review, §6): clearSyncCache is async
-    // (IndexedDB .clear() per store) and the old call never awaited
-    // it, so a fast re-login could read the previous account's cache
-    // from IndexedDB before the wipe landed. The in-memory map is
-    // cleared synchronously inside clearSyncCache, so in-memory
-    // reads are safe at once; the await covers the IndexedDB wipe,
-    // and the login screen below only shows once it has completed.
-    setCacheOwnerId(null);
-    setAuthSessionId(newAuthSessionId());
-    await clearSyncCache();
     setPrefs((p) => ({ ...p, lang: 'en' }));
     setToken(null);
     setRepo(null);
     setRepos([]);
     setReposLoaded(false);
     setOpenFile(null);
+    setQueues([]);
+    setActiveQueueKey(null);
     setGhView(null);
     setScreen('login');
   };
@@ -654,17 +555,11 @@ export default function App() {
     setRefreshing(true);
     try {
       if (mode === 'real' && token) {
-        // Round 35.3.1 — same stale-result guard as enterApp: a
-        // refresh started under token A resolving after a
-        // logout/login as B must not overwrite B's list or repo.
-        const sessionAtRefresh = getAuthSessionId();
         const list = await listRepos(token);
-        if (getAuthSessionId() !== sessionAtRefresh) return;
         setRepos(list);
         setReposLoaded(true);
         if (repo) {
           const fresh = await getRepo(token, repo.full_name);
-          if (getAuthSessionId() !== sessionAtRefresh) return;
           setRepo(fresh);
         }
       }
@@ -883,10 +778,6 @@ export default function App() {
     basePath: basePath ?? repoPath,
     owner: repo.owner?.login || (repo.full_name || '').split('/')[0] || '',
     repoName: repo.name || (repo.full_name || '').split('/')[1] || '',
-    // Round 35.3.1 — the GitHub user id that stages this queue, so
-    // the Upload Centre shows it only to this account (see
-    // queueVisibleTo in pendingStore).
-    ownerId: user?.id ?? null,
   });
 
   // Round 34 (6): staging the same file twice REPLACES the old entry
@@ -1006,12 +897,9 @@ export default function App() {
     if (meta?.headSha) notifyLocalWrite({ repo: meta.repo, branch: meta.branch, expectedHeadSha: meta.headSha });
     else notifyLocalWrite();
     if (telegramUser) {
-      // Round 35.3: the initData header lets the server verify the
-      // session and use the SIGNED user id (the body id is ignored
-      // there). A failed/ignored call changes nothing.
       fetch('/api/uploads', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(initDataRef.current ? { 'X-Telegram-Init-Data': initDataRef.current } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ telegram_user_id: String(telegramUser.id), ...meta }),
       }).catch(() => {});
     }
@@ -1192,7 +1080,6 @@ export default function App() {
                 onEditingChange={(v) => { viewerEditingRef.current = v; }}
                 onLocalWrite={notifyLocalWrite}
                 onSyncApplied={confirmSyncApplied}
-                syncEvent={pendingHead}
                 syncInfo={syncInfo}
               />
             ) : repo && tab === 'files' ? (
@@ -1208,14 +1095,14 @@ export default function App() {
                 hiddenPaths={hiddenPaths} setHiddenPaths={setHiddenPaths}
                 optimisticPaths={optimisticPaths} setOptimisticPaths={setOptimisticPaths}
                 syncTick={syncTick} syncStatus={syncStatus} onLocalWrite={notifyLocalWrite}
-                onSyncApplied={confirmSyncApplied} syncEvent={pendingHead} syncInfo={syncInfo}
+                onSyncApplied={confirmSyncApplied} syncInfo={syncInfo}
               />
             ) : tab === 'upload' ? (
               <UploadCentre
                 lang={lang} mode={mode} token={token} repo={uploadRepo} basePath={uploadBase}
-                queues={visible} activeQueueKey={activeQueueKey} onSelectQueue={setActiveQueueKey}
+                queues={queues} activeQueueKey={activeQueueKey} onSelectQueue={setActiveQueueKey}
                 setQueueFiles={setQueueFiles} setQueues={setQueues} demoTree={currentTree}
-                onPublishDone={logUpload} toast={toast} branch={uploadBranch} user={user}
+                onPublishDone={logUpload} toast={toast} branch={uploadBranch}
               />
             ) : tab === 'account' ? (
               <Account

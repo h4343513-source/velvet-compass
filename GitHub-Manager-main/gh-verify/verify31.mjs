@@ -342,10 +342,7 @@ const browser = await chromium.launch(chromiumLaunchOptions());
   check('D4a publish: PATCH still moved refs/heads/main', counters.patchBranches.length === 1 && counters.patchBranches[0] === 'main', `patched=${counters.patchBranches.join(',')}`);
   await page.close();
 
-  // D4b: ref GET 403s WITHOUT Retry-After — round 35.3 treats a bare
-  // 403 as transient ONCE (GitHub's docs: a secondary limit can show
-  // as a bare 403): the publish waits ~60s, retries the ref read
-  // once, and only then fails — ZERO writes, staged file stays.
+  // D4b: ref GET 403s WITHOUT Retry-After — publish must fail fast, ZERO writes.
   const state2 = freshState();
   const counters2 = { refGets: { main: 0, dev: 0 }, treeGets: {}, contentsGets: {}, blobPosts: 0, treePosts: 0, treeBodies: [], commitPosts: 0, commitParents: [], patchBranches: [], ref403NoRetry: true };
   const page2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -356,28 +353,14 @@ const browser = await chromium.launch(chromiumLaunchOptions());
   check('D4b confirm: button enables', await waitConfirmEnabled(page2));
   // Round 33: the engine's start check already read the main ref once
   // when the repo opened — snapshot it so this asserts the PUBLISH's
-  // reads only.
+  // reads only (exactly 1, no retry after the 403).
   const mainBeforePublish = counters2.refGets.main;
-  const tConfirm = Date.now();
   await page2.locator('.btn-primary').first().click();
-  // Round 35.3: the first bare 403 is transient, so the forbidden
-  // toast can only appear AFTER the ~60s wait + the one retry — the
-  // toast's arrival (and its lateness) is the proof the retry fired.
-  let toasts2 = [];
-  let failed = false;
-  for (let i = 0; i < 150; i++) {
-    toasts2 = await page2.evaluate(() => window.__toasts || []);
-    if (toasts2.some((t) => t.includes('403') || t.includes('refused'))) { failed = true; break; }
-    await sleep(500);
-  }
-  const failedAfterMs = Date.now() - tConfirm;
-  check('D4b publish: fails with the forbidden message (after the wait + one retry)', failed, `toasts=${JSON.stringify(toasts2)}`);
-  check('D4b publish: the failure came only after the ~60s bare-403 wait (not fail-fast)', failedAfterMs >= 50000, `failedAfterMs=${failedAfterMs}`);
-  check('D4b publish: ref was retried during the publish (main ref GETs after Confirm)', counters2.refGets.main - mainBeforePublish >= 2, `mainRefGets=${counters2.refGets.main} before=${mainBeforePublish}`);
-  // (Exact-once is asserted at node level in test31 B2 — the engine's
-  // 25s interval also reads the ref during the 60s wait, so the
-  // browser counter cannot be exact here.)
+  await sleep(4000);
+  const toasts2 = await page2.evaluate(() => window.__toasts || []);
+  check('D4b publish: fails fast with the forbidden message', toasts2.some((t) => t.includes('403') || t.includes('refused')), `toasts=${JSON.stringify(toasts2)}`);
   check('D4b publish: ZERO writes after the failed ref read (no blob/tree/commit/PATCH)', counters2.blobPosts === 0 && counters2.treePosts === 0 && counters2.commitPosts === 0 && counters2.patchBranches.length === 0, `blobs=${counters2.blobPosts} trees=${counters2.treePosts} commits=${counters2.commitPosts} patches=${counters2.patchBranches.length}`);
+  check('D4b publish: ref was NOT retried (1 main ref GET during the publish)', counters2.refGets.main - mainBeforePublish === 1, `mainRefGets=${counters2.refGets.main} before=${mainBeforePublish}`);
   check('D4b publish: staged file STAYS in the review for retry', (await page2.locator('.uc-row code', { hasText: 'verify31-hello.txt' }).count()) === 1);
   await page2.close();
 }

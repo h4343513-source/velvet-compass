@@ -48,7 +48,7 @@ export default function RepoFiles({
   hiddenPaths = [], setHiddenPaths,
   optimisticPaths = [], setOptimisticPaths,
   syncTick = 0, syncStatus = 'idle', onLocalWrite, onSyncApplied,
-  syncEvent = null, syncInfo = {},
+  syncInfo = {},
 }) {
   const t = STR[lang];
   const narrow = useIsNarrow(); // phone column: no message column at all
@@ -188,13 +188,6 @@ export default function RepoFiles({
     // Only a sync-triggered load confirms the head to the engine.
     const wasSyncTriggered = prevSyncTickRef.current !== syncTick;
     prevSyncTickRef.current = syncTick;
-    // Round 35.3: the sync event THIS load is for — captured at load
-    // start, so the confirm below names the head this load actually
-    // re-read, never a newer head observed while it was running.
-    // (syncEvent is set in the same onExternalChange batch as the
-    // syncTick bump, so when wasSyncTriggered is true this is the
-    // matching event.)
-    const eventForThisLoad = syncEvent;
     async function load() {
       setLoading(true);
       setError('');
@@ -255,9 +248,7 @@ export default function RepoFiles({
             // the engine can stop re-firing the change event. A
             // failed load (catch below) confirms nothing: the next
             // poll re-fires instead of going silent on 304.
-            // Round 35.3: pass the event this load was for — a reload
-            // for head A must never confirm a newer head B.
-            if (wasSyncTriggered && onSyncApplied) onSyncApplied(eventForThisLoad);
+            if (wasSyncTriggered && onSyncApplied) onSyncApplied();
           }
           // Round 33 (A7): the README loads in the background now (see
           // the README effect below) — the list no longer waits on it.

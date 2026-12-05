@@ -38,7 +38,7 @@ export default function FileViewer({
   repo, entry, user, lang, mode, token, demoTree, onClose, onNavigate, toast,
   branch, onBranchChange, repos, onOpenRepo, chrome, onFileDeleted, onExtractZip, tabSize, mdMono, onListRefresh,
   syncStatus = 'idle', reloadTick = 0, syncNotice = null, onSyncNoticeReload, onSyncNoticeDismiss, onEditingChange, onLocalWrite, onSyncApplied,
-  newerVersionPending = false, syncEvent = null, syncInfo = {},
+  newerVersionPending = false, syncInfo = {},
 }) {
   const t = STR[lang];
   const [tab, setTab] = useState(entry.name.endsWith('.md') ? 'preview' : 'code');
@@ -89,10 +89,6 @@ export default function FileViewer({
     // external change)? Only a sync-triggered load confirms the head.
     const wasSyncTriggered = prevReloadTickRef.current !== reloadTick;
     prevReloadTickRef.current = reloadTick;
-    // Round 35.3: the sync event THIS load is for — captured at load
-    // start, so the confirm below names the head this load actually
-    // re-read, never a newer head observed while it was running.
-    const eventForThisLoad = syncEvent;
     async function load() {
       // Round 33 (B5): never replace the text the user is editing —
       // an external change while editing shows the "newer version"
@@ -118,9 +114,7 @@ export default function FileViewer({
             setText(f.text); setSha(f.sha); setSize(f.size); setBinary(!!f.binary); setIsZip(!!f.isZip); setRawBase64(f.rawBase64 || null);
             // Round 34 (4): this re-fetch was triggered by an external
             // change and it SUCCEEDED — the head is now applied.
-            // Round 35.3: pass the event this load was for — a reload
-            // for head A must never confirm a newer head B.
-            if (wasSyncTriggered && onSyncApplied) onSyncApplied(eventForThisLoad);
+            if (wasSyncTriggered && onSyncApplied) onSyncApplied();
           }
         }
       } catch (e) {

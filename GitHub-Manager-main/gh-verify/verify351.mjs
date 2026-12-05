@@ -452,10 +452,10 @@ const STR = (await import('../github-manager/src/i18n.js')).STR.en;
   const assets = readdirSync(`${PROJ}/dist/assets`).filter((f) => f.endsWith('.js'));
   const bundle = assets.map((f) => readFileSync(`${PROJ}/dist/assets/${f}`, 'utf8')).join('\n');
   // (Local identifiers are mangled by minification, so the bundle
-  // check asserts the 35.3.1 version literal instead — the identifiers
-  // themselves are covered by the test353 X source checks, which read
+  // check asserts the 35.2 version literal instead — the identifiers
+  // themselves are covered by the test352 X source checks, which read
   // the source files where names survive.)
-  check('bundle is the 35.3.1 build (APP_VERSION literal present)', bundle.includes('35.3.1'));
+  check('bundle is the 35.2 build (APP_VERSION literal present)', bundle.includes('35.2'));
   check('bundle contains notifyLocalWrite and no-store', bundle.includes('notifyLocalWrite') && bundle.includes('no-store'));
   check('bundle does NOT contain the deleted suppressor (suppressNextChange)', !bundle.includes('suppressNextChange'));
   check('bundle is the current build (single JS asset)', assets.length === 1, assets.join(','));

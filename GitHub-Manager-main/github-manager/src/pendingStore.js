@@ -61,45 +61,12 @@ function idbDelete(key) {
 
 // The queue identity: owner/repo + branch + basePath. Branch names
 // cannot contain ':' (git ref rules), so the key is unambiguous.
-// Round 35.3.1 — the key NEVER carried the GitHub account: the
-// owner login inside repo (full_name) keeps two owners' queues from
-// colliding as keys, but nothing stopped account B, logging in on
-// the same device, from SEEING account A's staged queues with their
-// file contents (UploadCentre showed every queue, unfiltered).
-// Each queue now also records dest.ownerId — the numeric GitHub
-// user id from GET /user at staging time — and queueVisibleTo()
-// decides what the CURRENT user may see. The key itself is
-// unchanged, so old saved queues keep loading.
 export function queueKey(dest) {
   return `${dest.repo || ''}@${dest.branch || 'main'}:${dest.basePath || ''}`;
 }
 
-// Round 35.3.1 — is this queue the current user's? `user` is the
-// GET /user object { id, login } (demo mode: DEMO_USER, no id).
-// A queue stamped with ownerId matches only that id. A LEGACY queue
-// staged before ownerId existed (ownerId null) falls back to the
-// repo owner login: the repo full_name starts with "<login>/" exactly
-// when the staging account owned the repo — so the user's staged
-// test-r33-b.txt (h4343513-source/silent-ember, staged in round 33)
-// stays visible to her, and stays hidden from any other account.
-// With no user signed in, nothing is visible.
-export function queueVisibleTo(q, user) {
-  if (!q || !q.dest || !user) return false;
-  const ownerId = q.dest.ownerId;
-  if (ownerId != null) return String(ownerId) === String(user.id);
-  const ownerLogin = (q.dest.repo || '').split('/')[0];
-  return !!ownerLogin && !!user.login && ownerLogin === user.login;
-}
-
-export function visibleQueues(queues, user) {
-  return (queues || []).filter((q) => queueVisibleTo(q, user));
-}
-
-// dest shape: { repo, branch, basePath, owner?, repoName?, ownerId? }
-// — owner / repoName are display-only; the key uses
-// repo+branch+basePath. ownerId is the GitHub user id that staged
-// the queue (round 35.3.1); null on legacy queues (see
-// queueVisibleTo for the fallback).
+// dest shape: { repo, branch, basePath, owner?, repoName? } — owner /
+// repoName are display-only; the key uses repo+branch+basePath.
 function normalizeQueue(q) {
   const dest = q.dest || {};
   return {
@@ -109,7 +76,6 @@ function normalizeQueue(q) {
       basePath: dest.basePath || '',
       owner: dest.owner || '',
       repoName: dest.repoName || '',
-      ownerId: dest.ownerId ?? null,
     },
     files: Array.isArray(q.files) ? q.files : [],
     status: q.status || 'staged',

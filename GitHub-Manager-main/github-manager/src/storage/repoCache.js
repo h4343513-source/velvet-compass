@@ -15,23 +15,6 @@ export const CACHE_SCHEMA_VERSION = 1;
 const mem = new Map(); // "store:key" -> value
 let idbSupported = null;
 
-// Round 35.3.1 — the cache is scoped to the GitHub account that is
-// signed in (the numeric id from GET /user, set by App.jsx on login
-// and cleared on logout). Cache keys used to be repo/branch/path
-// only, so a fast re-login could read the previous account's lists,
-// ETags and seen SHAs — and signOut never awaited the wipe, so the
-// IndexedDB entries could still be there when the new login read.
-// Scoping the keys makes the new session's reads miss the old
-// account's entries even if the wipe lags; the wipe itself still
-// clears everything. With no owner (logged out, demo mode) the keys
-// keep the old shape, so demo mode behaves exactly as before. Old
-// unscoped entries become unreachable once an owner is set (a cache
-// miss just re-fetches from GitHub) and are wiped on the next logout.
-let cacheOwnerId = null;
-export function setCacheOwnerId(id) { cacheOwnerId = id == null ? null : String(id); }
-export function getCacheOwnerId() { return cacheOwnerId; }
-const scopedKey = (store, key) => `${store}:${cacheOwnerId ? `u${cacheOwnerId}:` : ''}${key}`;
-
 function openDb() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') { reject(new Error('no-indexeddb')); return; }
@@ -69,32 +52,30 @@ async function idbPut(store, key, value) {
 }
 
 async function storeGet(store, key) {
-  const sk = scopedKey(store, key);
   if (idbSupported !== false) {
     try {
-      const v = await idbGet(store, sk);
+      const v = await idbGet(store, key);
       idbSupported = true;
       return v;
     } catch {
       idbSupported = false;
     }
   }
-  const m = mem.get(sk);
+  const m = mem.get(`${store}:${key}`);
   return m === undefined ? null : m;
 }
 
 async function storePut(store, key, value) {
-  const sk = scopedKey(store, key);
   if (idbSupported !== false) {
     try {
-      await idbPut(store, sk, value);
+      await idbPut(store, key, value);
       idbSupported = true;
       return;
     } catch {
       idbSupported = false;
     }
   }
-  mem.set(sk, value);
+  mem.set(`${store}:${key}`, value);
 }
 
 // --- Saved file lists (cache-first open) ---
@@ -115,39 +96,6 @@ export async function saveCachedList(repo, branch, path, entries, headSha = null
 }
 
 // --- Endpoint ETags (conditional GETs) ---
-// Round 35.3 — logout wipe for the SYNC/FILE caches only: cached
-// repo lists, stored ETags and the meta store (applied heads,
-// seen-SHA sets) belong to the signed-in account and must never
-// survive into the next session — the next login re-reads them from
-// GitHub. Best-effort: a rejected wipe is logged, never fatal. The
-// STAGED UPLOAD QUEUES (pendingStore 'queues-v1') are deliberately
-// NOT touched here: they are the user's unpublished work (the user
-// currently has a staged file awaiting her decision), and logout
-// must not destroy it. App.jsx signOut also keeps the queues state.
-export async function clearSyncCache() {
-  // In-memory fallback first (Node tests, or a browser without
-  // IndexedDB): this file keeps ONE map, `mem`, keyed "store:key" —
-  // drop every entry that belongs to the sync/file caches.
-  for (const key of [...mem.keys()]) {
-    if (key.startsWith(`${LISTS}:`) || key.startsWith(`${ETAGS}:`) || key.startsWith(`${META}:`)) mem.delete(key);
-  }
-  // IndexedDB stores, when available (openDb rejects in Node, where
-  // the in-memory wipe above is the whole cache — not an error).
-  try {
-    const db = await openDb();
-    for (const store of [LISTS, ETAGS, META]) {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readwrite');
-        tx.objectStore(store).clear();
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error || new Error('clear failed'));
-      });
-    }
-  } catch (e) {
-    if (typeof indexedDB !== 'undefined') console.warn('[repoCache] clearSyncCache IDB wipe failed (non-fatal)', e);
-  }
-}
-
 export async function getEtag(url) {
   const v = await storeGet(ETAGS, url);
   return v && typeof v.etag === 'string' ? v : null; // { etag, savedAt }

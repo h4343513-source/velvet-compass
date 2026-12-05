@@ -73,37 +73,9 @@ app.post('/api/telegram/verify', (req, res) => {
   res.json(result);
 });
 
-// Round 35.3 — SESSION BINDING (ChatGPT V35.2 review — verified
-// true in code): /api/prefs and /api/uploads previously trusted any
-// id in the URL/body — anyone who knew a telegramUserId could
-// read/write that user's prefs or insert fake upload-history rows.
-// The client now sends its Telegram initData in the
-// X-Telegram-Init-Data header on every prefs/uploads call; this
-// middleware verifies it with the official HMAC and the handlers
-// use ONLY the SIGNED user id (req.telegramUser.id), ignoring any
-// client-supplied id. /api/telegram/verify itself is unchanged (it
-// takes initData in the body). No token is ever accepted here —
-// rejectTokenField still guards the POST bodies. Fails closed: no
-// header, a forged hash, or a missing BOT_TOKEN → 401 and nothing
-// is stored. The app keeps working when storage is unavailable:
-// prefs stay local (the client already ignores failures on these
-// calls), and a missing DB pool still answers { ok: true,
-// stored: false } — but only AFTER the session check, so an
-// unauthenticated caller cannot even learn whether a user has
-// stored prefs.
-function requireTelegramSession(req, res, next) {
-  const result = verifyTelegramInitData(req.get('X-Telegram-Init-Data'), process.env.BOT_TOKEN);
-  if (!result.ok || !result.user) return res.status(401).json({ ok: false, reason: result.reason || 'unauthorized' });
-  req.telegramUser = result.user;
-  next();
-}
-
 // Preferences (language / theme / accent) for a Telegram user.
-// Keyed by the SIGNED Telegram user id only (requireTelegramSession
-// above). The :telegramUserId URL segment stays for compatibility
-// but is IGNORED — the signed id wins. No GitHub token is ever
-// accepted here — any request body containing a token field is
-// rejected outright.
+// Keyed by Telegram user id only. No GitHub token is ever accepted here —
+// any request body containing a token field is rejected outright.
 function rejectTokenField(req, res, next) {
   const body = req.body || {};
   if ('token' in body || 'github_token' in body || 'pat' in body) {
@@ -112,13 +84,13 @@ function rejectTokenField(req, res, next) {
   next();
 }
 
-app.get('/api/prefs/:telegramUserId', requireTelegramSession, async (req, res) => {
+app.get('/api/prefs/:telegramUserId', async (req, res) => {
   const pool = getPool();
   if (!pool) return res.json({ ok: true, prefs: null, stored: false });
   try {
     const [rows] = await pool.execute(
       'SELECT lang, theme_mode, accent FROM user_prefs WHERE telegram_user_id = ?',
-      [String(req.telegramUser.id)],
+      [req.params.telegramUserId],
     );
     res.json({ ok: true, prefs: rows[0] || null, stored: true });
   } catch (err) {
@@ -126,7 +98,7 @@ app.get('/api/prefs/:telegramUserId', requireTelegramSession, async (req, res) =
   }
 });
 
-app.post('/api/prefs/:telegramUserId', rejectTokenField, requireTelegramSession, async (req, res) => {
+app.post('/api/prefs/:telegramUserId', rejectTokenField, async (req, res) => {
   const pool = getPool();
   if (!pool) return res.json({ ok: true, stored: false });
   const { lang, theme_mode, accent } = req.body || {};
@@ -135,7 +107,7 @@ app.post('/api/prefs/:telegramUserId', rejectTokenField, requireTelegramSession,
       `INSERT INTO user_prefs (telegram_user_id, lang, theme_mode, accent)
        VALUES (?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE lang = VALUES(lang), theme_mode = VALUES(theme_mode), accent = VALUES(accent)`,
-      [String(req.telegramUser.id), lang || 'en', theme_mode || 'auto', accent || 'blue'],
+      [req.params.telegramUserId, lang || 'en', theme_mode || 'auto', accent || 'blue'],
     );
     res.json({ ok: true, stored: true });
   } catch (err) {
@@ -144,18 +116,16 @@ app.post('/api/prefs/:telegramUserId', rejectTokenField, requireTelegramSession,
 });
 
 // Upload history (metadata only: repo, file count, status, time).
-// No file contents and no tokens are stored here. The
-// telegram_user_id in the body is IGNORED — the signed session id
-// wins (requireTelegramSession above).
-app.post('/api/uploads', rejectTokenField, requireTelegramSession, async (req, res) => {
+// No file contents and no tokens are stored here.
+app.post('/api/uploads', rejectTokenField, async (req, res) => {
   const pool = getPool();
   if (!pool) return res.json({ ok: true, stored: false });
-  const { repo, files_new, files_updated, files_identical, status } = req.body || {};
+  const { telegram_user_id, repo, files_new, files_updated, files_identical, status } = req.body || {};
   try {
     await pool.execute(
       `INSERT INTO upload_history (telegram_user_id, repo, files_new, files_updated, files_identical, status)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [String(req.telegramUser.id), repo || '', files_new || 0, files_updated || 0, files_identical || 0, status || 'done'],
+      [telegram_user_id || null, repo || '', files_new || 0, files_updated || 0, files_identical || 0, status || 'done'],
     );
     res.json({ ok: true, stored: true });
   } catch (err) {
